@@ -1,16 +1,53 @@
-# Sound Sync
+<div align="center">
+  <img src="src/main/resources/assets/soundsync/icon.png" alt="Sound Sync icon" width="80">
+  <h1>Sound Sync</h1>
+  <p>Client side music player mod for Minecraft Fabric with synced lyrics, a 10 band equalizer, and a custom HUD.</p>
 
-Sound Sync plays music inside Minecraft with no ads. It supports YouTube, Spotify links, SoundCloud, radio streams, direct audio URLs, and local files on your PC.
+  <a href="https://github.com/Rijzzz/sound-sync-fabric/actions/workflows/build.yml"><img src="https://github.com/Rijzzz/sound-sync-fabric/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
+  <img src="https://img.shields.io/badge/Minecraft-26.2-62B47A" alt="Minecraft 26.2">
+  <a href="https://discord.gg/asPJ4qgs8q"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
+</div>
+
+<br>
+
+![Sound Sync Now Playing screen](assets/now-playing.png)
+
+Sound Sync plays music inside Minecraft from YouTube, Spotify links, SoundCloud, radio streams, direct audio URLs, and local files on your PC.
 
 It runs only on the client. Nothing needs to be installed on a server, and it works in singleplayer and multiplayer.
+
+## Screenshots
+
+### Effects (filters dropdown and equalizer)
+
+![Sound Sync Effects filters dropdown and equalizer](assets/effects.png)
+
+### Synced lyrics
+
+![Sound Sync synced lyrics](assets/lyrics.png)
+
+### In game HUD and settings
+
+![Sound Sync full card HUD in game](assets/hud.png)
+
+![Sound Sync HUD settings](assets/settings.png)
 
 ## Install
 
 1. Install Fabric Loader (`0.19.3` or newer) for Minecraft `26.2` (requires Java `25`).
 2. Put Fabric API (`0.161.2+26.2` or newer) in your `mods` folder.
-3. Put `sound-sync-1.0.0.jar` in your `mods` folder.
+3. Download `sound-sync-x.x.x.jar` from GitHub Releases (or build it from source) and put it in your `mods` folder.
 4. Optionally add Mod Menu (`18.0.2` or newer) if you want to open Sound Sync from the Mods screen.
 5. Start the game. On first launch, Sound Sync downloads `yt-dlp` (and `ffmpeg` on Windows) into `config/soundsync/bin/`.
+
+## Build from source
+
+```bash
+./gradlew spotlessCheck checkstyleMain checkstyleTest test build
+```
+
+On Windows PowerShell, use `.\gradlew.bat`. The built jar is saved to `build/libs/sound-sync-x.x.x.jar`.
 
 ## Quick start
 
@@ -23,7 +60,7 @@ Every keybind starts unbound so nothing conflicts with your existing controls.
 You can also start a song straight from chat:
 
 ```text
-/soundsync play never gonna give you up
+/soundsync play lofi beats
 ```
 
 ## Tabs
@@ -111,7 +148,7 @@ All commands run on your client only and are never sent to the game server. If y
 
 ## Privacy and safety
 
-Sound Sync does not send packets, songs, links, or chat messages to any Minecraft server. It has no ads, no analytics, and no login.
+Sound Sync does not send packets, songs, links, or chat messages to any Minecraft server. It has no analytics, no tracking, and no login.
 
 Servers and other players cannot see your music or IP through Sound Sync. Sites you fetch audio, lyrics, or cover art from see your normal IP on a direct connection, the same as opening them in a browser. To hide your IP from those sites, use a VPN or set a proxy in Settings > Privacy and network and enable the strict proxy kill switch.
 
@@ -119,12 +156,24 @@ Sound Sync only plays audio on your PC, though servers like Hypixel still treat 
 
 ## Troubleshooting
 
-- No sound: Check the volume slider in Now playing and confirm both `yt-dlp` and `ffmpeg` show as ready in Settings > Tools. If you use headphones, pick them with the device button in Effects.
+- No sound: Check the volume slider in Now Playing and confirm both `yt-dlp` and `ffmpeg` show as ready in Settings > Tools. If you use headphones, pick them with the device button in Effects.
 - YouTube asks to sign in or blocks requests: Export YouTube cookies to a `cookies.txt` file, enter the path under Settings > Tools > Cookies file path, and click Save. Keeping SoundCloud fallback on in Settings also helps when YouTube fails.
 - Resource packs or server switches: Sound Sync uses its own audio output instead of Minecraft's sound engine, so pressing `F3+T` or changing servers does not stop playback.
 - Minecraft music plays over songs: Turn on Mute vanilla music under Settings > Interface. Your original Minecraft music volume is restored when playback stops or the game closes.
 - Where data lives: Settings, playlists, favorites, history, and downloaded tools are stored in `config/soundsync/` inside your Minecraft folder.
 - Missing `ffmpeg` on macOS or Linux: Install `ffmpeg` with your package manager (such as Homebrew or `apt`), or point to the binary in Settings > Tools.
+
+## Disclaimer
+
+Sound Sync is a non commercial, open source, client side audio player. It does not host, store, mirror, reupload, or distribute any audio, video, or lyrics files, and it does not bundle `yt-dlp` or `ffmpeg` inside the mod jar. All media is fetched and played directly on your own computer from the links you choose or from your local files.
+
+This project is provided as is with no warranty of any kind, as stated in the [MIT License](LICENSE). Nothing here is legal advice. You are solely responsible for ensuring your use follows the copyright laws that apply to you (including India's Copyright Act, 1957 and the Information Technology Act, 2000 where applicable) as well as the terms of service of any website or service you access, such as YouTube, Spotify, SoundCloud, LRCLIB, or SponsorBlock.
+
+Sound Sync does not use private or hardcoded API keys for YouTube or Spotify, and is not affiliated with, endorsed by, or sponsored by Mojang, Microsoft, YouTube, Spotify, SoundCloud, LRCLIB, or SponsorBlock.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [SECURITY.md](SECURITY.md) to report security bugs privately.
 
 ## License
 

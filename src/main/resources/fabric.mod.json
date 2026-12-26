@@ -3,12 +3,13 @@
 	"id": "soundsync",
 	"version": "${mod_version}",
 	"name": "Sound Sync",
-	"description": "Client side music player for Minecraft with no ads, a custom HUD, synced lyrics, and local playlists.",
+	"description": "Client side music player for Minecraft with YouTube, SoundCloud, radio streams, synced lyrics, and local playlists.",
 	"authors": [
 		"Rijz"
 	],
 	"contact": {
 		"homepage": "https://github.com/Rijzzz/sound-sync-fabric",
+		"sources": "https://github.com/Rijzzz/sound-sync-fabric",
 		"issues": "https://github.com/Rijzzz/sound-sync-fabric/issues"
 	},
 	"license": "MIT",
@@ -30,5 +31,12 @@
 	},
 	"suggests": {
 		"modmenu": "${modmenu_version_range}"
+	},
+	"custom": {
+		"modmenu": {
+			"links": {
+				"modmenu.discord": "https://discord.gg/asPJ4qgs8q"
+			}
+		}
 	}
 }

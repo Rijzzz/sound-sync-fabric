@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest a feature or improvement for Sound Sync
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: Describe what you want added and why it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Extra details
+      description: Add mockups, examples, or notes if you have them.
+    validations:
+      required: false
