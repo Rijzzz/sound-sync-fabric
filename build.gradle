@@ -1,0 +1,108 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'checkstyle'
+	id 'com.diffplug.spotless' version "${spotless_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+base.archivesName = project.archives_base_name
+
+repositories {
+	maven {
+		name = 'Modrinth'
+		url = 'https://api.modrinth.com/maven'
+		content {
+			includeGroup 'maven.modrinth'
+		}
+	}
+	maven {
+		name = 'Terraformers'
+		url = 'https://maven.terraformersmc.com/'
+	}
+}
+
+loom {
+	mods {
+		"soundsync" {
+			sourceSet sourceSets.main
+		}
+	}
+	runs {
+		// client only mod, skip dedicated server run config
+		configureEach {
+			ideConfigGenerated = (name == 'client')
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+	localRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
+
+	testImplementation "org.junit.jupiter:junit-jupiter:${project.junit_version}"
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def props = [
+		mod_version: project.mod_version,
+		minecraft_version_range: project.minecraft_version_range,
+		loader_version_range: project.loader_version_range,
+		fabric_api_version_range: project.fabric_api_version_range,
+		modmenu_version_range: project.modmenu_version_range
+	]
+	inputs.properties props
+
+	filesMatching('fabric.mod.json') {
+		expand props
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+test {
+	useJUnitPlatform()
+}
+
+jar {
+	def baseName = project.archives_base_name
+	inputs.property 'archivesBaseName', baseName
+
+	from('LICENSE') {
+		rename { "${it}_${baseName}" }
+	}
+	if (file('README.md').exists()) {
+		from('README.md')
+	}
+}
+
+checkstyle {
+	toolVersion = project.checkstyle_version
+	configFile = file('config/checkstyle/checkstyle.xml')
+	maxWarnings = 0
+}
+
+spotless {
+	java {
+		target 'src/*/java/**/*.java'
+		importOrder('com.rijz.soundsync', 'net.fabricmc', 'net.minecraft', 'com.mojang', 'com.google', 'com.terraformersmc', 'org.junit', 'org.slf4j', 'java', 'javax')
+		removeUnusedImports()
+		eclipse()
+		trimTrailingWhitespace()
+		endWithNewline()
+	}
+}

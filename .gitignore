@@ -1,0 +1,19 @@
+# Gradle
+.gradle/
+build/
+
+# Eclipse
+.classpath
+.project
+.settings/
+bin/
+*.launch
+
+# Fabric
+run/
+logs/
+
+# Misc
+*.log
+*.tmp
+.DS_Store

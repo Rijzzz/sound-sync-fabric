@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "soundsync",
+	"version": "${mod_version}",
+	"name": "Sound Sync",
+	"description": "Client side music player for Minecraft with no ads, a custom HUD, synced lyrics, and local playlists.",
+	"authors": [
+		"Rijz"
+	],
+	"contact": {
+		"homepage": "https://github.com/Rijzzz/sound-sync-fabric",
+		"issues": "https://github.com/Rijzzz/sound-sync-fabric/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/soundsync/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.rijz.soundsync.ClientMain"
+		],
+		"modmenu": [
+			"com.rijz.soundsync.compat.ModMenuEntry"
+		]
+	},
+	"depends": {
+		"fabricloader": "${loader_version_range}",
+		"minecraft": "${minecraft_version_range}",
+		"java": ">=25",
+		"fabric-api": "${fabric_api_version_range}"
+	},
+	"suggests": {
+		"modmenu": "${modmenu_version_range}"
+	}
+}
