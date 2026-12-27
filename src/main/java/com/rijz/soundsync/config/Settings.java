@@ -30,6 +30,7 @@ public final class Settings {
 	public boolean reducedMotion = false;
 	public boolean enableMusicAlias = false;
 	public HudLayout hud = new HudLayout();
+	public VideoLayout video = new VideoLayout();
 
 	public boolean offlineMode = false;
 	public boolean strictProxy = false;
@@ -72,6 +73,10 @@ public final class Settings {
 			hud = new HudLayout();
 		}
 		hud.clamp();
+		if (video == null) {
+			video = new VideoLayout();
+		}
+		video.clamp();
 		proxyUrl = clean(proxyUrl);
 		ytDlpPath = clean(ytDlpPath);
 		ffmpegPath = clean(ffmpegPath);

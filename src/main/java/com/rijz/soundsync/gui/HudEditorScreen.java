@@ -7,7 +7,7 @@ import com.rijz.soundsync.config.ThemeTokens;
 import com.rijz.soundsync.core.Track;
 import com.rijz.soundsync.core.TrackSource;
 import com.rijz.soundsync.hud.HudOverlay;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,16 +18,16 @@ public final class HudEditorScreen extends Screen {
 	private static final Track PREVIEW_TRACK = new Track("preview", "Midnight City", "M83", "", "", TrackSource.YOUTUBE,
 			243L, false, null, false, null, null);
 
-	private final MusicController controller;
+	private final MusicPlayer player;
 	private final HudOverlay hud;
 	private final Screen parent;
 	private boolean dragging;
 	private double dragOffX;
 	private double dragOffY;
 
-	public HudEditorScreen(MusicController controller, HudOverlay hud, Screen parent) {
+	public HudEditorScreen(MusicPlayer player, HudOverlay hud, Screen parent) {
 		super(Component.translatable("soundsync.action.edit_hud"));
-		this.controller = controller;
+		this.player = player;
 		this.hud = hud;
 		this.parent = parent;
 	}
@@ -35,7 +35,7 @@ public final class HudEditorScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		g.fill(0, 0, width, height, 0x70000000);
-		Settings cfg = controller.configManager().get();
+		Settings cfg = player.config().get();
 		HudLayout layout = cfg.hud;
 		ThemeTokens theme = ThemeTokens.of(cfg.themePreset(), false, 0);
 
@@ -46,7 +46,7 @@ public final class HudEditorScreen extends Screen {
 		int hy = layout.resolveY(height, sh);
 
 		hud.renderWidget(g, font, width, height, layout, cfg,
-				controller.queue().current() != null ? controller.queue().current() : PREVIEW_TRACK, null, true);
+				player.queue().current() != null ? player.queue().current() : PREVIEW_TRACK, null, true);
 		Draw.drawOutline(g, hx - 1, hy - 1, sw + 2, sh + 2, theme.accent());
 
 		String hint = Draw.tr("soundsync.label.hud_drag_hint");
@@ -73,7 +73,7 @@ public final class HudEditorScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double mx = event.x();
 		double my = event.y();
-		HudLayout layout = controller.configManager().get().hud;
+		HudLayout layout = player.config().get().hud;
 		int styleW = Math.max(76, font.width(Draw.tr(layout.styleEnum().langKey())) + 14);
 		int resetW = Math.max(58, font.width(Draw.tr("soundsync.action.reset")) + 14);
 		int doneW = Math.max(58, font.width(Draw.tr("soundsync.action.done")) + 14);
@@ -82,7 +82,7 @@ public final class HudEditorScreen extends Screen {
 		int by = height - 30;
 		if (Draw.inRect(mx, my, bx, by, styleW, 20)) {
 			layout.style = layout.styleEnum().next().id();
-			controller.configManager().save();
+			player.config().save();
 			return true;
 		}
 		if (Draw.inRect(mx, my, bx + styleW + 4, by, resetW, 20)) {
@@ -90,7 +90,7 @@ public final class HudEditorScreen extends Screen {
 			layout.xRatio = 0.015;
 			layout.yRatio = 0.025;
 			layout.scale = 1.0;
-			controller.configManager().save();
+			player.config().save();
 			return true;
 		}
 		if (Draw.inRect(mx, my, bx + styleW + resetW + 8, by, doneW, 20)) {
@@ -117,7 +117,7 @@ public final class HudEditorScreen extends Screen {
 		if (!dragging) {
 			return super.mouseDragged(event, dx, dy);
 		}
-		HudLayout layout = controller.configManager().get().hud;
+		HudLayout layout = player.config().get().hud;
 		int[] raw = hud.measure(layout);
 		int sw = Math.round(raw[0] * (float) layout.scale);
 		int sh = Math.round(raw[1] * (float) layout.scale);
@@ -139,7 +139,7 @@ public final class HudEditorScreen extends Screen {
 	public boolean mouseReleased(MouseButtonEvent event) {
 		if (dragging) {
 			dragging = false;
-			controller.configManager().save();
+			player.config().save();
 			return true;
 		}
 		return super.mouseReleased(event);
@@ -147,15 +147,15 @@ public final class HudEditorScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		HudLayout layout = controller.configManager().get().hud;
+		HudLayout layout = player.config().get().hud;
 		layout.scale = Math.clamp(layout.scale + scrollY * 0.08, 0.5, 2.0);
-		controller.configManager().save();
+		player.config().save();
 		return true;
 	}
 
 	@Override
 	public void onClose() {
-		controller.configManager().save();
+		player.config().save();
 		if (minecraft != null) {
 			minecraft.gui.setScreen(parent);
 		}

@@ -24,24 +24,24 @@ import java.util.Map;
 public final class LyricsClient {
 	private static final String API = "https://lrclib.net/api/search";
 
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 	private final ProxyHttpClient http;
 	private final TtlCache<String, Lyrics> cache = new TtlCache<>(6 * 3600_000L, 200);
 
-	public LyricsClient(ConfigStore configManager, ProxyHttpClient http) {
-		this.configManager = configManager;
+	public LyricsClient(ConfigStore config, ProxyHttpClient http) {
+		this.config = config;
 		this.http = http;
 	}
 
 	public Lyrics find(Track track) {
-		if (track == null || !configManager.get().enableLyrics || configManager.get().offlineMode) {
+		if (track == null || !config.get().enableLyrics || config.get().offlineMode) {
 			return null;
 		}
 		return findByQuery(track.title(), track.displayArtist(), track.durationSec());
 	}
 
 	public Lyrics findByQuery(String rawTitle, String rawArtist, long durationSec) {
-		if (!configManager.get().enableLyrics || configManager.get().offlineMode) {
+		if (!config.get().enableLyrics || config.get().offlineMode) {
 			return null;
 		}
 		YouTubeUrlParser.CleanQuery q = YouTubeUrlParser.cleanTitle(rawTitle, rawArtist);
@@ -102,7 +102,7 @@ public final class LyricsClient {
 					? Math.round(o.get("duration").getAsDouble())
 					: 0L;
 			long diff = durationSec > 0 ? Math.abs(dur - durationSec) : 0L;
-			// prefer synced lyrics when durations are close
+			// prefer timed lyrics when length matches
 			if (synced != null && !synced.isBlank()) {
 				diff = Math.max(0L, diff - 3L);
 			}

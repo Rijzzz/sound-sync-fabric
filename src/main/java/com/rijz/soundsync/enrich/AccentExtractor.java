@@ -28,7 +28,6 @@ public final class AccentExtractor {
 				int b = rgb & 0xFF;
 				int max = Math.max(r, Math.max(g, b));
 				int min = Math.min(r, Math.min(g, b));
-				// skip near black, near white, and gray pixels
 				if (max < 45 || min > 220 || (max - min) < 28) {
 					continue;
 				}

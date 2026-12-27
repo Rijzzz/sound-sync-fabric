@@ -35,11 +35,6 @@ public final class TrackQueue {
 		this.repeatMode = mode == null ? RepeatMode.OFF : mode;
 	}
 
-	public synchronized RepeatMode cycleRepeatMode() {
-		this.repeatMode = this.repeatMode.next();
-		return this.repeatMode;
-	}
-
 	public synchronized int totalSize() {
 		return (current != null ? 1 : 0) + upcoming.size();
 	}

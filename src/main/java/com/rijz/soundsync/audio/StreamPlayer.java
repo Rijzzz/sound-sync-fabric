@@ -26,7 +26,7 @@ public final class StreamPlayer implements Closeable {
 	private static final Logger LOGGER = LoggerFactory.getLogger("soundsync-audio");
 
 	private final Path configDir;
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 	private final Binaries binaries;
 	private final YtDlpRunner ytDlp;
 	private final PcmPlayer player = new PcmPlayer();
@@ -43,9 +43,9 @@ public final class StreamPlayer implements Closeable {
 	private volatile String currentInput;
 	private volatile double fadeScale = 1.0;
 
-	public StreamPlayer(Path configDir, ConfigStore configManager, Binaries binaries, YtDlpRunner ytDlp) {
+	public StreamPlayer(Path configDir, ConfigStore config, Binaries binaries, YtDlpRunner ytDlp) {
 		this.configDir = configDir;
-		this.configManager = configManager;
+		this.config = config;
 		this.binaries = binaries;
 		this.ytDlp = ytDlp;
 	}
@@ -64,13 +64,20 @@ public final class StreamPlayer implements Closeable {
 
 	public double positionSec() {
 		double delta = bytesPlayed / (double) (PcmPlayer.SAMPLE_RATE * 4);
-		double speed = Math.max(0.5, configManager.get().speed);
+		double speed = Math.max(0.5, config.get().speed);
 		return basePositionSec + delta * speed;
 	}
 
 	public String prepareRelay(JsonObject info, String fallbackUrl) throws IOException {
-		ensureRelay();
+		openRelay();
 		String url = relay.register(info, fallbackUrl);
+		relay.warm(url, 25);
+		return url;
+	}
+
+	public String prepareVideoRelay(JsonObject info, String fallbackUrl, String formatSelector) throws IOException {
+		openRelay();
+		String url = relay.register(info, fallbackUrl, formatSelector);
 		relay.warm(url, 25);
 		return url;
 	}
@@ -94,16 +101,16 @@ public final class StreamPlayer implements Closeable {
 		this.bytesPlayed = 0L;
 		this.paused = false;
 		this.active = true;
-		this.fadeScale = configManager.get().crossfadeSeconds > 0 ? 0.0 : 1.0;
+		this.fadeScale = config.get().crossfadeSeconds > 0 ? 0.0 : 1.0;
 
 		try {
-			player.open(configManager.get().audioDevice);
+			player.open(config.get().audioDevice);
 		} catch (LineUnavailableException ex) {
 			active = false;
 			throw new IOException("no_audio_device: " + ex.getMessage(), ex);
 		}
 
-		Settings cfg = configManager.get();
+		Settings cfg = config.get();
 		List<String> cmd = new ArrayList<>();
 		cmd.add(ffmpeg);
 		cmd.add("-hide_banner");
@@ -152,7 +159,7 @@ public final class StreamPlayer implements Closeable {
 					} else {
 						fadeScale = 1.0;
 					}
-					player.write(buf, n, configManager.get().volume, fadeScale, analyzer);
+					player.write(buf, n, config.get().volume, fadeScale, analyzer);
 					bytesPlayed += n;
 				}
 				if (seq == sessionSeq.get()) {
@@ -224,7 +231,7 @@ public final class StreamPlayer implements Closeable {
 		}
 	}
 
-	private void ensureRelay() throws IOException {
+	private void openRelay() throws IOException {
 		String bin = binaries.ytDlpBinary();
 		if (bin == null) {
 			throw new IOException("ytdlp_missing");

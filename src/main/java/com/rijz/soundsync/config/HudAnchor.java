@@ -18,11 +18,6 @@ public enum HudAnchor {
 		return "soundsync.hud.anchor." + id;
 	}
 
-	public HudAnchor next() {
-		HudAnchor[] all = values();
-		return all[(ordinal() + 1) % all.length];
-	}
-
 	public static HudAnchor fromId(String id) {
 		if (id == null) {
 			return TOP_LEFT;

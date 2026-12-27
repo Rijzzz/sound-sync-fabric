@@ -31,7 +31,7 @@ body:
     attributes:
       label: Versions
       description: Minecraft, Fabric Loader, Fabric API, Sound Sync, and OS
-      placeholder: Minecraft 26.2, Fabric Loader 0.20.1, Sound Sync 1.0.0, Windows 11
+      placeholder: Minecraft 26.2, Fabric Loader 0.20.1, Sound Sync 1.x.x, Windows 11
     validations:
       required: true
   - type: textarea

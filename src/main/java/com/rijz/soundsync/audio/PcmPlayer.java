@@ -113,7 +113,7 @@ public final class PcmPlayer {
 		}
 	}
 
-	// soft limiter above 1.0 prevents harsh clipping when boosted past 100%
+	// soft clip past 100%
 	private void applyGainWithLimiter(byte[] buf, int len, double targetGain) {
 		int frames = len / 4;
 		double step = (targetGain - gainRamp) / Math.max(1, frames);

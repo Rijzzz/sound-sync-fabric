@@ -26,7 +26,7 @@ public final class Binaries {
 
 	private final Path binDir;
 	private final Path dataDir;
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 	private final ProxyHttpClient http;
 
 	private volatile String ytDlpBinary;
@@ -36,10 +36,10 @@ public final class Binaries {
 	private volatile JsRuntimes.RuntimeSpec jsRuntime;
 	private volatile String statusKey = "soundsync.diag.checking";
 
-	public Binaries(Path configDir, ConfigStore configManager, ProxyHttpClient http) {
+	public Binaries(Path configDir, ConfigStore config, ProxyHttpClient http) {
 		this.binDir = configDir.resolve("bin");
 		this.dataDir = configDir;
-		this.configManager = configManager;
+		this.config = config;
 		this.http = http;
 	}
 
@@ -102,7 +102,7 @@ public final class Binaries {
 	}
 
 	private void resolveYtDlp(boolean allowDownload, boolean forceUpdate) {
-		String custom = configManager.get().ytDlpPath;
+		String custom = config.get().ytDlpPath;
 		if (!custom.isEmpty()) {
 			String ver = JsRuntimes.probeVersion(custom, List.of("--version"), 30);
 			ytDlpBinary = ver != null ? custom : null;
@@ -133,7 +133,7 @@ public final class Binaries {
 			}
 		}
 
-		if (allowDownload && !configManager.get().offlineMode) {
+		if (allowDownload && !config.get().offlineMode) {
 			if (installYtDlp()) {
 				String ver = JsRuntimes.probeVersion(localExe.toString(), List.of("--version"), 45);
 				ytDlpBinary = ver != null ? localExe.toString() : null;
@@ -146,7 +146,7 @@ public final class Binaries {
 	}
 
 	private void tryUpdateYtDlp(String currentVer) {
-		if (!configManager.get().autoUpdateYtDlp || configManager.get().offlineMode) {
+		if (!config.get().autoUpdateYtDlp || config.get().offlineMode) {
 			return;
 		}
 		try {
@@ -198,8 +198,7 @@ public final class Binaries {
 			if (!isWindows()) {
 				targetExe.toFile().setExecutable(true, false);
 			}
-			// longer timeout because Defender scans freshly unpacked Python binaries on
-			// Windows
+			// extra time for Defender scan on fresh exe
 			String ver = JsRuntimes.probeVersion(targetExe.toString(), List.of("--version"), 45);
 			if (ver == null) {
 				throw new IOException("Downloaded yt-dlp failed to start");
@@ -221,7 +220,7 @@ public final class Binaries {
 	}
 
 	private void resolveFfmpeg(boolean allowDownload) {
-		String custom = configManager.get().ffmpegPath;
+		String custom = config.get().ffmpegPath;
 		if (!custom.isEmpty()) {
 			String ver = JsRuntimes.probeVersion(custom, List.of("-version"), 10);
 			ffmpegBinary = ver != null ? custom : null;
@@ -249,7 +248,7 @@ public final class Binaries {
 			}
 		}
 
-		if (allowDownload && isWindows() && !configManager.get().offlineMode) {
+		if (allowDownload && isWindows() && !config.get().offlineMode) {
 			if (installWindowsFfmpeg()) {
 				String ver = JsRuntimes.probeVersion(localExe.toString(), List.of("-version"), 15);
 				ffmpegBinary = ver != null ? localExe.toString() : null;
@@ -270,7 +269,7 @@ public final class Binaries {
 				throw new IOException("Downloaded ffmpeg zip is too small");
 			}
 			Files.deleteIfExists(staging);
-			// only unpack ffmpeg.exe to stay under the zip size cap
+			// unpack only ffmpeg.exe
 			ZipExtractor.extractSingleFile(zip, "ffmpeg.exe", staging, MAX_FFMPEG_EXE_BYTES);
 			String ver = JsRuntimes.probeVersion(staging.toString(), List.of("-version"), 15);
 			if (ver == null) {

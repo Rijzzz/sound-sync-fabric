@@ -36,10 +36,10 @@ public final class ProxyHttpClient {
 	private static final String USER_AGENT = "SoundSyncMC/1.0";
 	private static final int MAX_REDIRECTS = 5;
 
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 
-	public ProxyHttpClient(ConfigStore configManager) {
-		this.configManager = configManager;
+	public ProxyHttpClient(ConfigStore config) {
+		this.config = config;
 	}
 
 	public byte[] getBytes(String url, Map<String, String> headers, int timeoutSec, long maxBytes) throws IOException {
@@ -59,7 +59,7 @@ public final class ProxyHttpClient {
 	}
 
 	public String activeProxy() {
-		Settings cfg = configManager.get();
+		Settings cfg = config.get();
 		List<String> list = cfg.proxyList();
 		if (list.isEmpty()) {
 			return null;
@@ -68,7 +68,7 @@ public final class ProxyHttpClient {
 	}
 
 	public void checkAllowed() throws IOException {
-		Settings cfg = configManager.get();
+		Settings cfg = config.get();
 		if (cfg.offlineMode) {
 			throw new IOException("offline_mode");
 		}
@@ -192,7 +192,7 @@ public final class ProxyHttpClient {
 		}
 	}
 
-	// uses unresolved target address so DNS resolves remotely on the SOCKS5 proxy
+	// keep host unresolved so SOCKS5 does DNS
 	private Response sendViaSocks(String method, URI uri, URI proxyUri, Map<String, String> headers, int timeoutSec,
 			long maxBytes) throws IOException {
 		int proxyPort = proxyUri.getPort() > 0 ? proxyUri.getPort() : 1080;
@@ -209,40 +209,44 @@ public final class ProxyHttpClient {
 		try (Socket raw = new Socket(proxy)) {
 			raw.setSoTimeout(timeoutMs);
 			raw.connect(InetSocketAddress.createUnresolved(host, targetPort), timeoutMs);
-			Socket sock = raw;
 			if (tls) {
 				SSLSocketFactory sf = (SSLSocketFactory) SSLSocketFactory.getDefault();
-				SSLSocket ssl = (SSLSocket) sf.createSocket(raw, host, targetPort, true);
-				SSLParameters params = ssl.getSSLParameters();
-				params.setEndpointIdentificationAlgorithm("HTTPS");
-				params.setServerNames(List.of(new SNIHostName(host)));
-				ssl.setSSLParameters(params);
-				ssl.setSoTimeout(timeoutMs);
-				ssl.startHandshake();
-				sock = ssl;
-			}
-
-			StringBuilder req = new StringBuilder();
-			req.append(method).append(' ').append(path).append(" HTTP/1.1\r\n");
-			req.append("Host: ").append(host).append("\r\n");
-			req.append("User-Agent: ").append(USER_AGENT).append("\r\n");
-			req.append("Accept-Encoding: identity\r\n");
-			req.append("Connection: close\r\n");
-			if (headers != null) {
-				for (Map.Entry<String, String> entry : headers.entrySet()) {
-					req.append(entry.getKey()).append(": ").append(entry.getValue()).append("\r\n");
+				try (SSLSocket ssl = (SSLSocket) sf.createSocket(raw, host, targetPort, true)) {
+					SSLParameters params = ssl.getSSLParameters();
+					params.setEndpointIdentificationAlgorithm("HTTPS");
+					params.setServerNames(List.of(new SNIHostName(host)));
+					ssl.setSSLParameters(params);
+					ssl.setSoTimeout(timeoutMs);
+					ssl.startHandshake();
+					return sendRawHttp(ssl, method, host, path, headers, maxBytes);
 				}
 			}
-			req.append("\r\n");
-
-			OutputStream out = sock.getOutputStream();
-			out.write(req.toString().getBytes(StandardCharsets.ISO_8859_1));
-			out.flush();
-
-			return parseHttpResponse(sock.getInputStream(), maxBytes);
+			return sendRawHttp(raw, method, host, path, headers, maxBytes);
 		} catch (IOException ex) {
 			throw new IOException("proxy_failed: " + UrlSafety.redactSecrets(ex.getMessage()), ex);
 		}
+	}
+
+	private Response sendRawHttp(Socket sock, String method, String host, String path, Map<String, String> headers,
+			long maxBytes) throws IOException {
+		StringBuilder req = new StringBuilder();
+		req.append(method).append(' ').append(path).append(" HTTP/1.1\r\n");
+		req.append("Host: ").append(host).append("\r\n");
+		req.append("User-Agent: ").append(USER_AGENT).append("\r\n");
+		req.append("Accept-Encoding: identity\r\n");
+		req.append("Connection: close\r\n");
+		if (headers != null) {
+			for (Map.Entry<String, String> entry : headers.entrySet()) {
+				req.append(entry.getKey()).append(": ").append(entry.getValue()).append("\r\n");
+			}
+		}
+		req.append("\r\n");
+
+		OutputStream out = sock.getOutputStream();
+		out.write(req.toString().getBytes(StandardCharsets.ISO_8859_1));
+		out.flush();
+
+		return parseHttpResponse(sock.getInputStream(), maxBytes);
 	}
 
 	private Response parseHttpResponse(InputStream in, long maxBytes) throws IOException {

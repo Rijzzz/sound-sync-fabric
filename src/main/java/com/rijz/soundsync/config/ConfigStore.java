@@ -19,11 +19,6 @@ public final class ConfigStore {
 		return config;
 	}
 
-	public synchronized Settings reload() {
-		this.config = load();
-		return config;
-	}
-
 	public synchronized void save() {
 		config.sanitize();
 		store.write(CONFIG_KEY, config);
@@ -31,11 +26,12 @@ public final class ConfigStore {
 
 	private Settings load() {
 		Settings loaded = store.read(CONFIG_KEY, Settings.class);
-		if (loaded == null) {
+		boolean missing = loaded == null;
+		if (missing) {
 			loaded = new Settings();
 		}
 		loaded.sanitize();
-		if (store.read(CONFIG_KEY, Settings.class) == null) {
+		if (missing) {
 			store.write(CONFIG_KEY, loaded);
 		}
 		return loaded;

@@ -60,7 +60,6 @@ public final class SpectrumAnalyzer {
 			imag[i] = 0.0;
 		}
 
-		// bit reversal permutation
 		int j = 0;
 		for (int i = 1; i < FFT_SIZE; i++) {
 			int bit = FFT_SIZE >> 1;

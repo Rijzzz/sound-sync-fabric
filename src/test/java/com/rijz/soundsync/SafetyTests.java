@@ -81,7 +81,6 @@ class SafetyTests {
 		}
 		String allCode = javaSrc.toString();
 
-		// check exact literals and dynamic enum keys referenced by code
 		Pattern keyLit = Pattern.compile("\"(soundsync\\.[a-z0-9_.]+|key\\.soundsync\\.[a-z0-9_.]+)\"");
 		Matcher m = keyLit.matcher(allCode);
 		Set<String> checked = new HashSet<>();

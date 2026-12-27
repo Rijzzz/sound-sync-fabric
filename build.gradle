@@ -29,7 +29,7 @@ loom {
 		}
 	}
 	runs {
-		// client only mod, skip dedicated server run config
+		// client only, skip server run
 		configureEach {
 			ideConfigGenerated = (name == 'client')
 		}

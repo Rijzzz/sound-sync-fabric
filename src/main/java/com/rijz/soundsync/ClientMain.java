@@ -2,8 +2,9 @@ package com.rijz.soundsync;
 
 import com.rijz.soundsync.command.Commands;
 import com.rijz.soundsync.hud.HudOverlay;
+import com.rijz.soundsync.hud.VideoOverlay;
 import com.rijz.soundsync.keybind.Keybinds;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -23,42 +24,50 @@ public final class ClientMain implements ClientModInitializer {
 	public static final String MOD_ID = "soundsync";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-	private static MusicController controller;
+	private static MusicPlayer player;
 	private static HudOverlay hudRenderer;
+	private static VideoOverlay videoOverlay;
 
 	@Override
 	public void onInitializeClient() {
 		Path cfgDir = FabricLoader.getInstance().getConfigDir().resolve(MOD_ID);
-		controller = new MusicController(cfgDir);
-		hudRenderer = new HudOverlay(controller);
+		player = new MusicPlayer(cfgDir);
+		hudRenderer = new HudOverlay(player);
+		videoOverlay = new VideoOverlay(player);
 
 		Keybinds.register();
-		Commands.register(controller, hudRenderer);
+		Commands.register(player, hudRenderer, videoOverlay);
 
+		HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,
+				Identifier.fromNamespaceAndPath(MOD_ID, "video_hud"), videoOverlay::render);
 		HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,
 				Identifier.fromNamespaceAndPath(MOD_ID, "player_hud"), hudRenderer::render);
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-			controller.tick();
-			Keybinds.handleTicks(mc, controller, hudRenderer);
+			player.tick();
+			Keybinds.handleTicks(mc, player, hudRenderer, videoOverlay);
 		});
 
-		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> controller.shutdown());
+		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> player.shutdown());
 		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-			if (controller != null) {
-				controller.shutdown();
+			if (player != null) {
+				player.shutdown();
 			}
 		}, "sound-sync-shutdown"));
 
-		controller.startupAsync();
+		player.startupAsync();
 		LOGGER.info("Sound Sync client initialized");
 	}
 
-	public static MusicController controller() {
-		return controller;
+	public static MusicPlayer player() {
+		return player;
 	}
 
 	public static HudOverlay hudRenderer() {
 		return hudRenderer;
+	}
+
+	public static VideoOverlay videoOverlay() {
+		return videoOverlay;
 	}
 }

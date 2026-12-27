@@ -20,7 +20,7 @@ public final class LibraryStore {
 		this.store = new JsonStore(configDir);
 		LibraryData loaded = store.read(KEY, LibraryData.class);
 		this.data = loaded == null ? new LibraryData() : loaded;
-		ensureDefaults();
+		addDefaults();
 	}
 
 	public synchronized List<Track> favorites() {
@@ -126,7 +126,7 @@ public final class LibraryStore {
 		}
 	}
 
-	private void ensureDefaults() {
+	private void addDefaults() {
 		if (data.favorites == null) {
 			data.favorites = new ArrayList<>();
 		}

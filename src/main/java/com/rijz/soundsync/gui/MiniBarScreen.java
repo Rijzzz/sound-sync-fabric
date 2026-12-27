@@ -6,7 +6,8 @@ import com.rijz.soundsync.core.Formatters;
 import com.rijz.soundsync.core.PlaybackStatus;
 import com.rijz.soundsync.core.Track;
 import com.rijz.soundsync.hud.HudOverlay;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.hud.VideoOverlay;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -16,18 +17,20 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class MiniBarScreen extends Screen {
-	private final MusicController controller;
+	private final MusicPlayer player;
 	private final HudOverlay hud;
+	private final VideoOverlay videoOverlay;
 	private EditBox searchBox;
 	private int px;
 	private int py;
 	private int pw = 340;
 	private final int ph = 72;
 
-	public MiniBarScreen(MusicController controller, HudOverlay hud) {
+	public MiniBarScreen(MusicPlayer player, HudOverlay hud, VideoOverlay videoOverlay) {
 		super(Component.translatable("soundsync.name"));
-		this.controller = controller;
+		this.player = player;
 		this.hud = hud;
+		this.videoOverlay = videoOverlay;
 	}
 
 	@Override
@@ -46,29 +49,29 @@ public final class MiniBarScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		super.extractRenderState(g, mouseX, mouseY, delta);
-		Settings cfg = controller.configManager().get();
+		Settings cfg = player.config().get();
 		ThemeTokens theme = ThemeTokens.of(cfg.themePreset(), false, 0);
 
 		Draw.fillCard(g, px, py, pw, ph, theme.surface(), theme.borderStrong());
-		// draw search box again so the panel fill does not cover it
+		// redraw above panel fill
 		searchBox.extractWidgetRenderState(g, mouseX, mouseY, delta);
 
 		int playBtnX = px + pw - 58;
 		Draw.drawButton(g, font, playBtnX, py + 8, 50, 18, Draw.tr("soundsync.action.play"), false, false,
 				Draw.inRect(mouseX, mouseY, playBtnX, py + 8, 50, 18), false, theme);
 
-		Track cur = controller.queue().current();
+		Track cur = player.queue().current();
 		String title = cur == null ? Draw.tr("soundsync.label.nothing_playing") : cur.title();
 		String time = cur == null
 				? "0:00"
 				: (cur.live()
 						? Draw.tr("soundsync.label.live")
-						: Formatters.formatDuration((long) controller.audio().positionSec()));
+						: Formatters.formatDuration((long) player.audio().positionSec()));
 		g.text(font, Draw.trimToWidth(font, title, pw - 64), px + 8, py + 32, theme.textPrimary(), false);
 		g.text(font, time, px + pw - 8 - Draw.inkWidth(font, time), py + 32, theme.textMuted(), false);
 
 		int by = py + 46;
-		boolean playing = controller.status() == PlaybackStatus.PLAYING;
+		boolean playing = player.status() == PlaybackStatus.PLAYING;
 		int prevW = Math.max(48, font.width(Draw.tr("soundsync.action.previous")) + 12);
 		int playW = Math.max(54,
 				font.width(Draw.tr(playing ? "soundsync.action.pause" : "soundsync.action.play")) + 14);
@@ -101,7 +104,7 @@ public final class MiniBarScreen extends Screen {
 			return true;
 		}
 		int by = py + 46;
-		boolean playing = controller.status() == PlaybackStatus.PLAYING;
+		boolean playing = player.status() == PlaybackStatus.PLAYING;
 		int prevW = Math.max(48, font.width(Draw.tr("soundsync.action.previous")) + 12);
 		int playW = Math.max(54,
 				font.width(Draw.tr(playing ? "soundsync.action.pause" : "soundsync.action.play")) + 14);
@@ -110,27 +113,27 @@ public final class MiniBarScreen extends Screen {
 		int openW = Math.max(66, font.width(Draw.tr("soundsync.tab.now_playing")) + 12);
 		int bx = px + 8;
 		if (Draw.inRect(mx, my, bx, by, prevW, 18)) {
-			controller.previous();
+			player.previous();
 			return true;
 		}
 		bx += prevW + 4;
 		if (Draw.inRect(mx, my, bx, by, playW, 18)) {
-			controller.togglePause();
+			player.togglePause();
 			return true;
 		}
 		bx += playW + 4;
 		if (Draw.inRect(mx, my, bx, by, skipW, 18)) {
-			controller.skip();
+			player.skip();
 			return true;
 		}
 		bx += skipW + 4;
 		if (Draw.inRect(mx, my, bx, by, stopW, 18)) {
-			controller.stop();
+			player.stop();
 			return true;
 		}
 		if (Draw.inRect(mx, my, px + pw - openW - 8, by, openW, 18)) {
 			if (minecraft != null) {
-				minecraft.gui.setScreen(new MusicScreen(controller, hud, 0));
+				minecraft.gui.setScreen(new MusicScreen(player, hud, videoOverlay, 0));
 			}
 			return true;
 		}
@@ -149,7 +152,7 @@ public final class MiniBarScreen extends Screen {
 	private void submitSearch() {
 		String q = searchBox.getValue().trim();
 		if (!q.isEmpty()) {
-			controller.playQueryAsync(q, false);
+			player.playQueryAsync(q, false);
 			searchBox.setValue("");
 			onClose();
 		}

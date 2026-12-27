@@ -5,7 +5,7 @@ import com.rijz.soundsync.core.Formatters;
 import com.rijz.soundsync.core.Track;
 import com.rijz.soundsync.core.TrackSource;
 import com.rijz.soundsync.gui.Draw;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -16,7 +16,7 @@ import java.io.IOException;
 import java.util.List;
 
 public final class SearchTab {
-	private final MusicController controller;
+	private final MusicPlayer player;
 	private final Font font;
 	private final EditBox input;
 
@@ -27,8 +27,8 @@ public final class SearchTab {
 	private int scrollOffset;
 	private String lastSuggestQuery = "";
 
-	public SearchTab(MusicController controller, Font font, int x, int y, int w) {
-		this.controller = controller;
+	public SearchTab(MusicPlayer player, Font font, int x, int y, int w) {
+		this.player = player;
 		this.font = font;
 		this.input = new EditBox(font, x, y + 4, Math.max(120, w - 166), 18,
 				Component.translatable("soundsync.label.search_hint"));
@@ -126,7 +126,7 @@ public final class SearchTab {
 		if (Draw.inRect(mx, my, srcX + 110, y + 4, 50, 18)) {
 			String q = input.getValue().trim();
 			if (!q.isEmpty()) {
-				controller.playQueryAsync(q, false);
+				player.playQueryAsync(q, false);
 			}
 			return true;
 		}
@@ -160,15 +160,15 @@ public final class SearchTab {
 			int ry = listY + i * rowH;
 			int bx = x + w - btnBlockW - 4;
 			if (Draw.inRect(mx, my, bx, ry + 4, playW, 16)) {
-				controller.playTrackNow(t);
+				player.playTrackNow(t);
 				return true;
 			}
 			if (Draw.inRect(mx, my, bx + playW + 4, ry + 4, nextW, 16)) {
-				controller.enqueueTrack(t, true);
+				player.enqueueTrack(t, true);
 				return true;
 			}
 			if (Draw.inRect(mx, my, bx + playW + nextW + 8, ry + 4, qW, 16)) {
-				controller.enqueueTrack(t, false);
+				player.enqueueTrack(t, false);
 				return true;
 			}
 		}
@@ -187,13 +187,13 @@ public final class SearchTab {
 		Thread.ofVirtual().name("sound-sync-search").start(() -> {
 			try {
 				if (q.startsWith("http://") || q.startsWith("https://")) {
-					results = controller.resolver().resolve(q, true).tracks();
+					results = player.resolver().resolve(q, true).tracks();
 				} else {
-					results = controller.resolver().search(q, 10, preferred, true);
+					results = player.resolver().search(q, 10, preferred, true);
 				}
 			} catch (IOException ex) {
 				results = List.of();
-				controller.showToast(Draw.tr("soundsync.error.no_results"), 3000L);
+				player.showToast(Draw.tr("soundsync.error.no_results"), 3000L);
 			} finally {
 				searching = false;
 			}
@@ -216,7 +216,7 @@ public final class SearchTab {
 		lastSuggestQuery = trimmed;
 		results = List.of();
 		Thread.ofVirtual().name("sound-sync-suggest").start(() -> {
-			List<String> list = controller.suggest().suggest(trimmed);
+			List<String> list = player.suggest().suggest(trimmed);
 			if (trimmed.equals(lastSuggestQuery)) {
 				suggestions = list;
 			}

@@ -32,7 +32,7 @@ public record ThemeTokens(int canvas, int surface, int raised, int hover, int bo
 		}
 		return new ThemeTokens(base.canvas, base.surface, base.raised, base.hover, base.border, base.borderStrong,
 				base.textPrimary, base.textSecondary, base.textMuted,
-				ensureReadableAccent(extractedAccent, base.surface), base.primaryFill, base.primaryInk, base.success,
+				clampAccentContrast(extractedAccent, base.surface), base.primaryFill, base.primaryInk, base.success,
 				base.warning, base.danger, base.imageOutline);
 	}
 
@@ -61,8 +61,8 @@ public record ThemeTokens(int canvas, int surface, int raised, int hover, int bo
 		return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 	}
 
-	// lighten dark cover colors so text/bars stay readable on dark surfaces
-	private static int ensureReadableAccent(int rgb, int bg) {
+	// lighten dark covers for contrast
+	private static int clampAccentContrast(int rgb, int bg) {
 		int color = 0xFF000000 | (rgb & 0x00FFFFFF);
 		int tries = 0;
 		while (contrastRatio(color, bg) < 4.5 && tries < 12) {

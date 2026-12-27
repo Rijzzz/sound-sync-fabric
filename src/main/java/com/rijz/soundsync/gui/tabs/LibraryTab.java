@@ -3,7 +3,7 @@ package com.rijz.soundsync.gui.tabs;
 import com.rijz.soundsync.config.ThemeTokens;
 import com.rijz.soundsync.core.Track;
 import com.rijz.soundsync.gui.Draw;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.playback.MusicPlayer;
 import com.rijz.soundsync.playback.Playlist;
 import com.rijz.soundsync.source.LocalFiles;
 import com.rijz.soundsync.source.PlaylistFiles;
@@ -24,7 +24,7 @@ public final class LibraryTab {
 	private static final String[] SUB_KEYS = {"soundsync.label.favorites", "soundsync.label.history",
 			"soundsync.label.playlists", "soundsync.label.radios", "soundsync.label.local"};
 
-	private final MusicController controller;
+	private final MusicPlayer player;
 	private final Font font;
 	private final EditBox primaryBox;
 	private final EditBox secondaryBox;
@@ -35,8 +35,8 @@ public final class LibraryTab {
 	private int scrollOffset;
 	private List<Track> localCache = List.of();
 
-	public LibraryTab(MusicController controller, Font font, int x, int y, int w) {
-		this.controller = controller;
+	public LibraryTab(MusicPlayer player, Font font, int x, int y, int w) {
+		this.player = player;
 		this.font = font;
 		this.baseX = x;
 		this.baseY = y;
@@ -127,7 +127,7 @@ public final class LibraryTab {
 		int visibleRows = Math.max(1, listH / rowH);
 
 		if (subTab == 2) {
-			List<Playlist> pls = controller.library().playlists();
+			List<Playlist> pls = player.library().playlists();
 			if (pls.isEmpty()) {
 				g.text(font, Draw.tr("soundsync.label.empty_list"), x + 2, listY + 6, theme.textMuted(), false);
 				return;
@@ -138,7 +138,7 @@ public final class LibraryTab {
 			int expW = bw[2];
 			int delW = bw[3];
 			int blockW = playW + addW + expW + delW + 12;
-			Track cur = controller.queue().current();
+			Track cur = player.queue().current();
 			scrollOffset = Math.clamp(scrollOffset, 0, Math.max(0, pls.size() - visibleRows));
 			for (int i = 0; i < visibleRows && scrollOffset + i < pls.size(); i++) {
 				Playlist pl = pls.get(scrollOffset + i);
@@ -163,9 +163,9 @@ public final class LibraryTab {
 		}
 
 		List<Track> items = switch (subTab) {
-			case 0 -> controller.library().favorites();
-			case 1 -> controller.library().history();
-			case 3 -> controller.library().radios();
+			case 0 -> player.library().favorites();
+			case 1 -> player.library().history();
+			case 3 -> player.library().radios();
 			default -> localCache;
 		};
 		if (items.isEmpty()) {
@@ -208,7 +208,7 @@ public final class LibraryTab {
 				updateHints();
 				setVisible(true);
 				if (subTab == 4 && localCache.isEmpty()) {
-					String dir = controller.configManager().get().localMusicDir;
+					String dir = player.config().get().localMusicDir;
 					if (!dir.isEmpty()) {
 						primaryBox.setValue(dir);
 						loadLocal(dir);
@@ -223,7 +223,7 @@ public final class LibraryTab {
 		if (subTab == 2 && Draw.inRect(mx, my, x + w - btnW, y + 26, btnW, 18)) {
 			String name = primaryBox.getValue().trim();
 			if (!name.isEmpty()) {
-				controller.library().createPlaylist(name, List.of());
+				player.library().createPlaylist(name, List.of());
 				primaryBox.setValue("");
 			}
 			return true;
@@ -232,7 +232,7 @@ public final class LibraryTab {
 			String name = primaryBox.getValue().trim();
 			String url = secondaryBox.getValue().trim();
 			if (!url.isEmpty()) {
-				controller.library().addRadio(name, url);
+				player.library().addRadio(name, url);
 				primaryBox.setValue("");
 				secondaryBox.setValue("");
 			}
@@ -248,14 +248,14 @@ public final class LibraryTab {
 		int rowH = 22;
 		int visibleRows = Math.max(1, listH / rowH);
 		if (subTab == 2) {
-			List<Playlist> pls = controller.library().playlists();
+			List<Playlist> pls = player.library().playlists();
 			int[] bw = playlistBtnWidths();
 			int playW = bw[0];
 			int addW = bw[1];
 			int expW = bw[2];
 			int delW = bw[3];
 			int blockW = playW + addW + expW + delW + 12;
-			Track cur = controller.queue().current();
+			Track cur = player.queue().current();
 			for (int i = 0; i < visibleRows && scrollOffset + i < pls.size(); i++) {
 				Playlist pl = pls.get(scrollOffset + i);
 				int ry = listY + i * rowH;
@@ -264,16 +264,16 @@ public final class LibraryTab {
 				int ex = ax + addW + 4;
 				int dx = ex + expW + 4;
 				if (Draw.inRect(mx, my, bx, ry + 2, playW, 16) && !pl.tracks().isEmpty()) {
-					controller.playTrackNow(pl.tracks().get(0));
+					player.playTrackNow(pl.tracks().get(0));
 					if (pl.tracks().size() > 1) {
-						controller.queue().enqueue(pl.tracks().subList(1, pl.tracks().size()), true,
-								controller.configManager().get().maxQueueSize);
+						player.queue().enqueue(pl.tracks().subList(1, pl.tracks().size()), true,
+								player.config().get().maxQueueSize);
 					}
 					return true;
 				}
 				if (cur != null && Draw.inRect(mx, my, ax, ry + 2, addW, 16)) {
-					controller.library().addToPlaylist(pl.id(), cur);
-					controller.showToast(Draw.tr("soundsync.toast.queued", cur.title()), 2500L);
+					player.library().addToPlaylist(pl.id(), cur);
+					player.showToast(Draw.tr("soundsync.toast.queued", cur.title()), 2500L);
 					return true;
 				}
 				if (Draw.inRect(mx, my, ex, ry + 2, expW, 16)) {
@@ -281,7 +281,7 @@ public final class LibraryTab {
 					return true;
 				}
 				if (Draw.inRect(mx, my, dx, ry + 2, delW, 16)) {
-					controller.library().removePlaylist(pl.id());
+					player.library().removePlaylist(pl.id());
 					return true;
 				}
 			}
@@ -289,9 +289,9 @@ public final class LibraryTab {
 		}
 
 		List<Track> items = switch (subTab) {
-			case 0 -> controller.library().favorites();
-			case 1 -> controller.library().history();
-			case 3 -> controller.library().radios();
+			case 0 -> player.library().favorites();
+			case 1 -> player.library().history();
+			case 3 -> player.library().radios();
 			default -> localCache;
 		};
 		int[] bw = trackBtnWidths();
@@ -306,15 +306,15 @@ public final class LibraryTab {
 			int bx = x + w - blockW - 4;
 			int qx = bx + playW + 4;
 			if (Draw.inRect(mx, my, bx, ry + 2, playW, 16)) {
-				controller.playTrackNow(t);
+				player.playTrackNow(t);
 				return true;
 			}
 			if (Draw.inRect(mx, my, qx, ry + 2, qW, 16)) {
-				controller.enqueueTrack(t, false);
+				player.enqueueTrack(t, false);
 				return true;
 			}
 			if (showDel && Draw.inRect(mx, my, qx + qW + 4, ry + 2, delW, 16)) {
-				controller.library().removeRadio(scrollOffset + i);
+				player.library().removeRadio(scrollOffset + i);
 				return true;
 			}
 		}
@@ -364,14 +364,14 @@ public final class LibraryTab {
 		if (pathStr.toLowerCase().endsWith(".m3u") || pathStr.toLowerCase().endsWith(".m3u8")) {
 			try {
 				localCache = PlaylistFiles.parseM3u(p);
-				controller.showToast(Draw.tr("soundsync.toast.imported", localCache.size()), 3000L);
+				player.showToast(Draw.tr("soundsync.toast.imported", localCache.size()), 3000L);
 			} catch (IOException ex) {
 				localCache = List.of();
 			}
 			return;
 		}
-		controller.configManager().get().localMusicDir = pathStr;
-		controller.configManager().save();
+		player.config().get().localMusicDir = pathStr;
+		player.config().save();
 		localCache = LocalFiles.load(p);
 	}
 
@@ -380,7 +380,7 @@ public final class LibraryTab {
 			String m3u = PlaylistFiles.toM3u(pl.name(), pl.tracks());
 			Path out = Path.of(System.getProperty("user.home"), pl.name().replaceAll("[^A-Za-z0-9_-]", "_") + ".m3u");
 			Files.writeString(out, m3u, StandardCharsets.UTF_8);
-			controller.showToast(Draw.tr("soundsync.toast.exported", out.getFileName().toString()), 3500L);
+			player.showToast(Draw.tr("soundsync.toast.exported", out.getFileName().toString()), 3500L);
 		} catch (IOException ignored) {
 		}
 	}

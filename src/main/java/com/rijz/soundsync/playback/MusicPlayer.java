@@ -3,7 +3,11 @@ package com.rijz.soundsync.playback;
 import com.rijz.soundsync.audio.StreamPlayer;
 import com.rijz.soundsync.audio.VanillaMusicDucker;
 import com.rijz.soundsync.config.ConfigStore;
+import com.rijz.soundsync.config.RenderCap;
 import com.rijz.soundsync.config.Settings;
+import com.rijz.soundsync.config.VideoFps;
+import com.rijz.soundsync.config.VideoMode;
+import com.rijz.soundsync.config.VideoQuality;
 import com.rijz.soundsync.core.EqSettings;
 import com.rijz.soundsync.core.ErrorClassifier;
 import com.rijz.soundsync.core.FilterSpec;
@@ -19,9 +23,13 @@ import com.rijz.soundsync.enrich.SponsorBlockClient;
 import com.rijz.soundsync.platform.Binaries;
 import com.rijz.soundsync.platform.ProxyHttpClient;
 import com.rijz.soundsync.platform.YtDlpRunner;
+import com.rijz.soundsync.source.LocalFiles;
 import com.rijz.soundsync.source.SearchSuggestClient;
 import com.rijz.soundsync.source.TrackResolver;
+import com.rijz.soundsync.video.VideoFormat;
+import com.rijz.soundsync.video.VideoPlayer;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import com.google.gson.JsonObject;
@@ -35,20 +43,21 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public final class MusicController {
+public final class MusicPlayer {
 	private static final Logger LOGGER = LoggerFactory.getLogger("soundsync");
 	private static final long SESSION_SAVE_MS = 15_000L;
 
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 	private final ProxyHttpClient http;
 	private final Binaries binaries;
 	private final YtDlpRunner ytDlp;
 	private final StreamPlayer audio;
+	private final VideoPlayer video;
 	private final TrackResolver resolver;
 	private final SearchSuggestClient suggest;
 	private final LyricsClient lyricsClient;
 	private final SponsorBlockClient sponsorClient;
-	private final AlbumArt artManager;
+	private final AlbumArt albumArt;
 	private final TrackQueue queue = new TrackQueue();
 	private final LibraryStore library;
 	private final SessionStore sessionStore;
@@ -63,23 +72,29 @@ public final class MusicController {
 	private volatile Lyrics currentLyrics;
 	private volatile List<SponsorSegment> currentSegments = List.of();
 	private volatile String currentStreamInput;
+	private volatile JsonObject currentVideoInfo;
+	private volatile List<VideoFormat> availableVideoFormats = List.of();
+	private volatile VideoFormat activeVideoFormat;
+	private volatile boolean theaterMode;
 	private volatile double lastSkipFromSec = -1.0;
 	private volatile String toastText;
 	private volatile long toastUntilMs;
 	private volatile long lastSessionSaveMs;
 	private volatile int tracksPlayed;
 
-	public MusicController(Path configDir) {
-		this.configManager = new ConfigStore(configDir);
-		this.http = new ProxyHttpClient(configManager);
-		this.binaries = new Binaries(configDir, configManager, http);
-		this.ytDlp = new YtDlpRunner(configManager, binaries);
-		this.audio = new StreamPlayer(configDir, configManager, binaries, ytDlp);
-		this.resolver = new TrackResolver(configManager, ytDlp, http);
-		this.suggest = new SearchSuggestClient(configManager, http);
-		this.lyricsClient = new LyricsClient(configManager, http);
-		this.sponsorClient = new SponsorBlockClient(configManager, http);
-		this.artManager = new AlbumArt(configManager, http);
+	public MusicPlayer(Path configDir) {
+		this.config = new ConfigStore(configDir);
+		this.http = new ProxyHttpClient(config);
+		this.binaries = new Binaries(configDir, config, http);
+		this.ytDlp = new YtDlpRunner(config, binaries);
+		this.audio = new StreamPlayer(configDir, config, binaries, ytDlp);
+		this.video = new VideoPlayer(config, binaries);
+		this.video.setOnLag(() -> showToast(Component.translatable("soundsync.toast.video_lag").getString(), 5000L));
+		this.resolver = new TrackResolver(config, ytDlp, http);
+		this.suggest = new SearchSuggestClient(config, http);
+		this.lyricsClient = new LyricsClient(config, http);
+		this.sponsorClient = new SponsorBlockClient(config, http);
+		this.albumArt = new AlbumArt(config, http);
 		this.library = new LibraryStore(configDir);
 		this.sessionStore = new SessionStore(configDir);
 	}
@@ -87,7 +102,7 @@ public final class MusicController {
 	public void startupAsync() {
 		Thread.ofVirtual().name("sound-sync-init").start(() -> {
 			binaries.refresh(true, false);
-			if (configManager.get().restoreSessionOnLaunch) {
+			if (config.get().restoreSessionOnLaunch) {
 				SessionStore.SavedSession snap = sessionStore.loadFresh();
 				if (snap != null) {
 					queue.restore(snap.current(), snap.upcoming(), RepeatMode.fromId(snap.repeatMode()));
@@ -111,10 +126,10 @@ public final class MusicController {
 			showToast(Component.translatable("soundsync.toast.sleep_ended").getString(), 4000L);
 			return;
 		}
-		boolean shouldDuck = configManager.get().duckVanillaMusic && status == PlaybackStatus.PLAYING;
+		boolean shouldDuck = config.get().duckVanillaMusic && status == PlaybackStatus.PLAYING;
 		ducker.update(shouldDuck);
 
-		if (status == PlaybackStatus.PLAYING && configManager.get().enableSponsorBlock && !currentSegments.isEmpty()) {
+		if (status == PlaybackStatus.PLAYING && config.get().enableSponsorBlock && !currentSegments.isEmpty()) {
 			double pos = audio.positionSec();
 			for (SponsorSegment seg : currentSegments) {
 				if (seg.contains(pos) && skippedSegments.add(seg.uuid() + ":" + seg.startSec())) {
@@ -145,7 +160,7 @@ public final class MusicController {
 		Thread.ofVirtual().name("sound-sync-resolve").start(() -> {
 			try {
 				TrackResolver.ResolveResult res = resolver.resolve(query, true);
-				boolean startNow = queue.enqueue(res.tracks(), next, configManager.get().maxQueueSize);
+				boolean startNow = queue.enqueue(res.tracks(), next, config.get().maxQueueSize);
 				if (startNow) {
 					startTrackAsync(queue.current(), 0.0);
 				} else {
@@ -178,7 +193,7 @@ public final class MusicController {
 		if (track == null) {
 			return;
 		}
-		boolean startNow = queue.enqueue(List.of(track), next, configManager.get().maxQueueSize);
+		boolean startNow = queue.enqueue(List.of(track), next, config.get().maxQueueSize);
 		if (startNow) {
 			startTrackAsync(track, 0.0);
 		} else {
@@ -190,10 +205,12 @@ public final class MusicController {
 	public void togglePause() {
 		if (status == PlaybackStatus.PLAYING) {
 			audio.setPaused(true);
+			video.setPaused(true);
 			status = PlaybackStatus.PAUSED;
 		} else if (status == PlaybackStatus.PAUSED) {
 			if (audio.isActive()) {
 				audio.setPaused(false);
+				video.setPaused(false);
 				status = PlaybackStatus.PLAYING;
 			} else if (queue.current() != null) {
 				SessionStore.SavedSession snap = sessionStore.loadFresh();
@@ -208,6 +225,7 @@ public final class MusicController {
 	public void pause() {
 		if (status == PlaybackStatus.PLAYING) {
 			audio.setPaused(true);
+			video.setPaused(true);
 			status = PlaybackStatus.PAUSED;
 		}
 	}
@@ -222,7 +240,7 @@ public final class MusicController {
 		Track next = queue.advance(true);
 		if (next != null) {
 			startTrackAsync(next, 0.0);
-		} else if (configManager.get().autoplay && queue.previous().size() > 0) {
+		} else if (config.get().autoplay && queue.previous().size() > 0) {
 			tryAutoplay(queue.previous().get(queue.previous().size() - 1));
 		} else {
 			stop();
@@ -250,9 +268,14 @@ public final class MusicController {
 	public void stop() {
 		playGeneration.incrementAndGet();
 		audio.stop();
+		video.stop();
 		queue.clearAll();
 		sleepTimer.cancel();
 		currentStreamInput = null;
+		currentVideoInfo = null;
+		availableVideoFormats = List.of();
+		activeVideoFormat = null;
+		theaterMode = false;
 		currentLyrics = null;
 		currentSegments = List.of();
 		skippedSegments.clear();
@@ -269,6 +292,11 @@ public final class MusicController {
 		int gen = playGeneration.get();
 		try {
 			audio.startStream(currentStreamInput, target, () -> onTrackEnded(gen), ex -> onStreamError(gen, ex));
+			if (video.isActive()) {
+				int[] box = targetVideoPixels();
+				video.restartAt(target, box[0], box[1], audio::positionSec, () -> config.get().speed);
+				video.setPaused(false);
+			}
 			status = PlaybackStatus.PLAYING;
 		} catch (Exception ex) {
 			setError(ex);
@@ -284,17 +312,13 @@ public final class MusicController {
 	}
 
 	public void setVolume(int vol) {
-		Settings cfg = configManager.get();
+		Settings cfg = config.get();
 		cfg.volume = Math.clamp(vol, 0, cfg.maxVolume);
-		configManager.save();
+		config.save();
 	}
 
 	public void adjustVolume(int delta) {
-		setVolume(configManager.get().volume + delta);
-	}
-
-	public void cycleLoop() {
-		queue.cycleRepeatMode();
+		setVolume(config.get().volume + delta);
 	}
 
 	public void setLoop(RepeatMode mode) {
@@ -302,13 +326,13 @@ public final class MusicController {
 	}
 
 	public void toggleAutoplay() {
-		Settings cfg = configManager.get();
+		Settings cfg = config.get();
 		cfg.autoplay = !cfg.autoplay;
-		configManager.save();
+		config.save();
 	}
 
 	public void toggleFilter(String filterId) {
-		Settings cfg = configManager.get();
+		Settings cfg = config.get();
 		if (filterId == null || filterId.equals("none") || filterId.equals("clear")) {
 			cfg.activeFilters.clear();
 		} else if (FilterSpec.fromId(filterId) != null) {
@@ -318,19 +342,19 @@ public final class MusicController {
 				cfg.activeFilters.add(filterId);
 			}
 		}
-		configManager.save();
+		config.save();
 		applyAudioFxNow();
 	}
 
 	public void clearFilters() {
-		configManager.get().activeFilters.clear();
-		configManager.save();
+		config.get().activeFilters.clear();
+		config.save();
 		applyAudioFxNow();
 	}
 
 	public void applyEq(EqSettings eq) {
-		configManager.get().eqGains = eq.gainsCopy();
-		configManager.save();
+		config.get().eqGains = eq.gainsCopy();
+		config.save();
 		applyAudioFxNow();
 	}
 
@@ -338,6 +362,10 @@ public final class MusicController {
 		int gen = playGeneration.get();
 		if (audio.isActive()) {
 			audio.reloadFiltersAtCurrentPos(() -> onTrackEnded(gen), ex -> onStreamError(gen, ex));
+			if (video.isActive()) {
+				int[] box = targetVideoPixels();
+				video.restartAt(audio.positionSec(), box[0], box[1], audio::positionSec, () -> config.get().speed);
+			}
 		}
 	}
 
@@ -346,9 +374,10 @@ public final class MusicController {
 			sessionStore.save(queue.current(), queue.upcoming(), audio.positionSec(), queue.repeatMode(),
 					status == PlaybackStatus.PAUSED);
 		}
+		video.close();
 		audio.close();
 		ducker.restore();
-		artManager.clear();
+		albumArt.clear();
 	}
 
 	private void startTrackAsync(Track track, double startSec) {
@@ -361,6 +390,10 @@ public final class MusicController {
 		lastErrorKey = null;
 		currentLyrics = null;
 		currentSegments = List.of();
+		currentVideoInfo = null;
+		availableVideoFormats = List.of();
+		activeVideoFormat = null;
+		video.stop();
 		skippedSegments.clear();
 		lastSkipFromSec = -1.0;
 
@@ -389,6 +422,9 @@ public final class MusicController {
 				library.recordHistory(track);
 				showToast(track.title(), 3500L);
 				enrichAsync(gen, track);
+				if (config.get().video.modeEnum() != VideoMode.OFF) {
+					startVideoAsync(gen, track);
+				}
 				prefetchNext();
 			} catch (Exception ex) {
 				if (gen == playGeneration.get()) {
@@ -406,8 +442,7 @@ public final class MusicController {
 					|| (firstInfo != null && firstInfo.has("soundsync_fallback"))) {
 				throw firstErr;
 			}
-			// evict stale/403 cached format URL and retry via HLS audio before falling back
-			// to SoundCloud
+			// drop stale URL and try HLS before SoundCloud
 			resolver.evictStream(track);
 			LOGGER.info("YouTube stream failed ({}), retrying with HLS audio", firstErr.getMessage());
 			try {
@@ -417,7 +452,7 @@ public final class MusicController {
 				}
 				return audio.prepareRelay(hlsInfo, track.url());
 			} catch (Exception hlsErr) {
-				if (gen != playGeneration.get() || !configManager.get().youtubeFallback) {
+				if (gen != playGeneration.get() || !config.get().youtubeFallback) {
 					throw hlsErr;
 				}
 				LOGGER.warn("HLS retry failed ({}), trying SoundCloud fallback", hlsErr.getMessage());
@@ -433,7 +468,7 @@ public final class MusicController {
 
 	private void enrichAsync(int gen, Track track) {
 		if (track.thumbnailUrl() != null) {
-			artManager.get(track.thumbnailUrl());
+			albumArt.get(track.thumbnailUrl());
 		}
 		Thread.ofVirtual().name("sound-sync-lyrics").start(() -> {
 			Lyrics found = lyricsClient.find(track);
@@ -472,11 +507,12 @@ public final class MusicController {
 		Track next = queue.advance(false);
 		if (next != null) {
 			startTrackAsync(next, 0.0);
-		} else if (configManager.get().autoplay && finished != null) {
+		} else if (config.get().autoplay && finished != null) {
 			tryAutoplay(finished);
 		} else {
 			status = PlaybackStatus.STOPPED;
 			currentStreamInput = null;
+			video.stop();
 			sessionStore.clear();
 		}
 	}
@@ -518,7 +554,7 @@ public final class MusicController {
 	}
 
 	public void showToast(String msg, long durationMs) {
-		if (!configManager.get().hud.showToasts || msg == null || msg.isBlank()) {
+		if (!config.get().hud.showToasts || msg == null || msg.isBlank()) {
 			return;
 		}
 		toastText = msg;
@@ -532,8 +568,8 @@ public final class MusicController {
 		return null;
 	}
 
-	public ConfigStore configManager() {
-		return configManager;
+	public ConfigStore config() {
+		return config;
 	}
 
 	public ProxyHttpClient http() {
@@ -544,8 +580,164 @@ public final class MusicController {
 		return binaries;
 	}
 
+	public void setVideoMode(VideoMode mode) {
+		Settings cfg = config.get();
+		cfg.video.mode = mode.id();
+		config.save();
+		if (mode == VideoMode.OFF) {
+			theaterMode = false;
+			video.stop();
+		} else {
+			Track cur = queue.current();
+			if (cur != null && audio.isActive() && !video.isActive()) {
+				startVideoAsync(playGeneration.get(), cur);
+			}
+		}
+	}
+
+	public void toggleVideoMode() {
+		VideoMode cur = config.get().video.modeEnum();
+		setVideoMode(cur == VideoMode.OFF ? VideoMode.BOTH : VideoMode.OFF);
+	}
+
+	public void popOutVideo() {
+		VideoMode cur = config.get().video.modeEnum();
+		setVideoMode(cur == VideoMode.HUD ? VideoMode.GUI : VideoMode.HUD);
+	}
+
+	public void reloadVideoNow() {
+		Track cur = queue.current();
+		if (cur == null || config.get().video.modeEnum() == VideoMode.OFF || !audio.isActive()) {
+			return;
+		}
+		startVideoAsync(playGeneration.get(), cur);
+	}
+
+	private void startVideoAsync(int gen, Track track) {
+		Thread.ofVirtual().name("sound-sync-video-init").start(() -> {
+			try {
+				if (gen != playGeneration.get() || config.get().video.modeEnum() == VideoMode.OFF) {
+					return;
+				}
+				if (track.isLocal()) {
+					if (!LocalFiles.isVideoFile(Path.of(track.localPath()))) {
+						return;
+					}
+					VideoFormat probed = VideoPlayer.probeLocal(binaries.ffmpegBinary(), track.localPath());
+					if (probed == null || gen != playGeneration.get()) {
+						return;
+					}
+					availableVideoFormats = List.of(probed);
+					activeVideoFormat = probed;
+					int[] box = targetVideoPixels();
+					video.start(track.localPath(), audio.positionSec(), probed.width(), probed.height(), probed.fps(),
+							box[0], box[1], audio::positionSec, () -> config.get().speed);
+					if (status == PlaybackStatus.PAUSED) {
+						video.setPaused(true);
+					}
+					return;
+				}
+				JsonObject fullInfo = currentVideoInfo != null ? currentVideoInfo : resolver.videoFullInfo(track, true);
+				if (fullInfo == null || gen != playGeneration.get()) {
+					return;
+				}
+				currentVideoInfo = fullInfo;
+				List<VideoFormat> formats = VideoFormat.parseFormats(fullInfo);
+				availableVideoFormats = formats;
+				VideoQuality reqQ = config.get().video.qualityEnum();
+				VideoFps reqF = config.get().video.fpsEnum();
+				VideoFormat picked = VideoFormat.pickBest(formats, reqQ, reqF);
+				if (picked == null) {
+					return;
+				}
+				String relayUrl;
+				try {
+					JsonObject copy = fullInfo.deepCopy();
+					copy.addProperty("format_id", picked.formatId());
+					relayUrl = audio.prepareVideoRelay(copy, track.url(), VideoFormat.selectorFor(reqQ, reqF));
+				} catch (Exception firstErr) {
+					VideoFormat fb = VideoFormat.pickBest(formats, VideoQuality.P360, VideoFps.FPS30);
+					if (fb == null || fb.formatId().equals(picked.formatId()) || gen != playGeneration.get()) {
+						throw firstErr;
+					}
+					picked = fb;
+					JsonObject copy = fullInfo.deepCopy();
+					copy.addProperty("format_id", picked.formatId());
+					relayUrl = audio.prepareVideoRelay(copy, track.url(),
+							VideoFormat.selectorFor(VideoQuality.P360, VideoFps.FPS30));
+				}
+				if (gen != playGeneration.get()) {
+					return;
+				}
+				activeVideoFormat = picked;
+				int[] box = targetVideoPixels();
+				video.start(relayUrl, audio.positionSec(), picked.width(), picked.height(), picked.fps(), box[0],
+						box[1], audio::positionSec, () -> config.get().speed);
+				if (status == PlaybackStatus.PAUSED) {
+					video.setPaused(true);
+				}
+			} catch (Exception ex) {
+				LOGGER.warn("Video stream unavailable, staying audio only: {}", ex.getMessage());
+				activeVideoFormat = null;
+				video.stop();
+			}
+		});
+	}
+
+	private int[] targetVideoPixels() {
+		Minecraft mc = Minecraft.getInstance();
+		int winW = mc != null && mc.getWindow() != null ? mc.getWindow().getWidth() : 1280;
+		int winH = mc != null && mc.getWindow() != null ? mc.getWindow().getHeight() : 720;
+		if (theaterMode) {
+			return new int[]{Math.max(160, (int) (winW * 0.85)), Math.max(90, (int) (winH * 0.85))};
+		}
+		int[] r = config.get().video.resolveRect(winW, winH, video.sourceAspect());
+		return new int[]{r[2], r[3]};
+	}
+
 	public StreamPlayer audio() {
 		return audio;
+	}
+
+	public VideoPlayer video() {
+		return video;
+	}
+
+	public List<VideoFormat> availableVideoFormats() {
+		return availableVideoFormats;
+	}
+
+	public VideoFormat activeVideoFormat() {
+		return activeVideoFormat;
+	}
+
+	public String videoQualityReadout() {
+		VideoQuality req = config.get().video.qualityEnum();
+		VideoFormat act = activeVideoFormat;
+		if (act == null) {
+			return Component.translatable(req.langKey()).getString();
+		}
+		if (req == VideoQuality.AUTO) {
+			return req.shortLabel() + " (" + act.label() + ")";
+		}
+		if (act.height() < req.maxHeight()) {
+			return req.shortLabel() + " (" + act.label() + ")";
+		}
+		return act.label();
+	}
+
+	public boolean isTheaterMode() {
+		return theaterMode;
+	}
+
+	public void setTheaterMode(boolean on) {
+		if (this.theaterMode == on) {
+			return;
+		}
+		this.theaterMode = on;
+		if (video.isActive() && config.get().video.renderCapEnum() == RenderCap.WINDOW) {
+			reloadVideoNow();
+		}
 	}
 
 	public TrackResolver resolver() {
@@ -560,8 +752,8 @@ public final class MusicController {
 		return lyricsClient;
 	}
 
-	public AlbumArt artManager() {
-		return artManager;
+	public AlbumArt albumArt() {
+		return albumArt;
 	}
 
 	public TrackQueue queue() {

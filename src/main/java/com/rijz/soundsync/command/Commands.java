@@ -1,13 +1,20 @@
 package com.rijz.soundsync.command;
 
+import com.rijz.soundsync.config.RenderCap;
+import com.rijz.soundsync.config.VideoFit;
+import com.rijz.soundsync.config.VideoFps;
+import com.rijz.soundsync.config.VideoMode;
+import com.rijz.soundsync.config.VideoQuality;
 import com.rijz.soundsync.core.FilterSpec;
 import com.rijz.soundsync.core.Formatters;
 import com.rijz.soundsync.core.Lyrics;
 import com.rijz.soundsync.core.RepeatMode;
 import com.rijz.soundsync.core.Track;
 import com.rijz.soundsync.gui.MusicScreen;
+import com.rijz.soundsync.gui.VideoEditorScreen;
 import com.rijz.soundsync.hud.HudOverlay;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.hud.VideoOverlay;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -27,21 +34,20 @@ public final class Commands {
 	private Commands() {
 	}
 
-	public static void register(MusicController controller, HudOverlay hud) {
-		// client only commands, never sent to the server
+	public static void register(MusicPlayer player, HudOverlay hud, VideoOverlay videoOverlay) {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-			registerTree(dispatcher, "soundsync", controller, hud);
-			if (controller.configManager().get().enableMusicAlias) {
-				registerTree(dispatcher, "music", controller, hud);
+			registerTree(dispatcher, "soundsync", player, hud, videoOverlay);
+			if (player.config().get().enableMusicAlias) {
+				registerTree(dispatcher, "music", player, hud, videoOverlay);
 			}
 		});
 	}
 
 	private static void registerTree(CommandDispatcher<FabricClientCommandSource> dispatcher, String rootName,
-			MusicController c, HudOverlay hud) {
+			MusicPlayer c, HudOverlay hud, VideoOverlay videoOverlay) {
 		LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal(rootName).executes(ctx -> {
 			Minecraft mc = ctx.getSource().getClient();
-			mc.execute(() -> mc.gui.setScreen(new MusicScreen(c, hud, 0)));
+			mc.execute(() -> mc.gui.setScreen(new MusicScreen(c, hud, videoOverlay, 0)));
 			return 1;
 		}).then(ClientCommands.literal("help").executes(ctx -> {
 			reply(ctx.getSource(), "soundsync.cmd.help");
@@ -85,7 +91,7 @@ public final class Commands {
 						.then(ClientCommands.argument("level", IntegerArgumentType.integer(0, 200)).executes(ctx -> {
 							int lvl = IntegerArgumentType.getInteger(ctx, "level");
 							c.setVolume(lvl);
-							reply(ctx.getSource(), "soundsync.cmd.volume", c.configManager().get().volume);
+							reply(ctx.getSource(), "soundsync.cmd.volume", c.config().get().volume);
 							return 1;
 						})))
 				.then(ClientCommands.literal("loop")
@@ -98,7 +104,7 @@ public final class Commands {
 				.then(ClientCommands.literal("autoplay").executes(ctx -> {
 					c.toggleAutoplay();
 					reply(ctx.getSource(), "soundsync.cmd.autoplay",
-							c.configManager().get().autoplay
+							c.config().get().autoplay
 									? Component.translatable("soundsync.action.on")
 									: Component.translatable("soundsync.action.off"));
 					return 1;
@@ -114,7 +120,7 @@ public final class Commands {
 							FilterSpec spec = FilterSpec.fromId(name);
 							if (spec != null) {
 								c.toggleFilter(spec.id());
-								boolean on = c.configManager().get().activeFilters.contains(spec.id());
+								boolean on = c.config().get().activeFilters.contains(spec.id());
 								String state = Component
 										.translatable(on ? "soundsync.action.on" : "soundsync.action.off").getString();
 								reply(ctx.getSource(), "soundsync.cmd.filter_set",
@@ -189,9 +195,9 @@ public final class Commands {
 					reply(ctx.getSource(), "soundsync.cmd.lyrics_line", lines.isEmpty() ? "" : lines.get(0));
 					return 1;
 				})).then(ClientCommands.literal("hud").executes(ctx -> {
-					boolean next = !c.configManager().get().hud.enabled;
-					c.configManager().get().hud.enabled = next;
-					c.configManager().save();
+					boolean next = !c.config().get().hud.enabled;
+					c.config().get().hud.enabled = next;
+					c.config().save();
 					reply(ctx.getSource(), "soundsync.cmd.hud_toggle",
 							next
 									? Component.translatable("soundsync.action.on")
@@ -232,15 +238,97 @@ public final class Commands {
 					}
 					return 1;
 				})).then(ClientCommands.literal("offline").executes(ctx -> {
-					boolean next = !c.configManager().get().offlineMode;
-					c.configManager().get().offlineMode = next;
-					c.configManager().save();
+					boolean next = !c.config().get().offlineMode;
+					c.config().get().offlineMode = next;
+					c.config().save();
 					reply(ctx.getSource(), "soundsync.cmd.offline",
 							next
 									? Component.translatable("soundsync.action.on")
 									: Component.translatable("soundsync.action.off"));
 					return 1;
-				})).then(ClientCommands.literal("status").executes(ctx -> {
+				})).then(ClientCommands.literal("video").executes(ctx -> {
+					c.toggleVideoMode();
+					reply(ctx.getSource(), "soundsync.cmd.video",
+							Component.translatable(c.config().get().video.modeEnum().langKey()));
+					return 1;
+				}).then(ClientCommands.literal("on").executes(ctx -> {
+					c.setVideoMode(VideoMode.BOTH);
+					reply(ctx.getSource(), "soundsync.cmd.video", Component.translatable(VideoMode.BOTH.langKey()));
+					return 1;
+				})).then(ClientCommands.literal("off").executes(ctx -> {
+					c.setVideoMode(VideoMode.OFF);
+					reply(ctx.getSource(), "soundsync.cmd.video", Component.translatable(VideoMode.OFF.langKey()));
+					return 1;
+				})).then(ClientCommands.literal("hud").executes(ctx -> {
+					c.setVideoMode(VideoMode.HUD);
+					reply(ctx.getSource(), "soundsync.cmd.video", Component.translatable(VideoMode.HUD.langKey()));
+					return 1;
+				})).then(ClientCommands.literal("gui").executes(ctx -> {
+					c.setVideoMode(VideoMode.GUI);
+					reply(ctx.getSource(), "soundsync.cmd.video", Component.translatable(VideoMode.GUI.langKey()));
+					return 1;
+				})).then(ClientCommands.literal("both").executes(ctx -> {
+					c.setVideoMode(VideoMode.BOTH);
+					reply(ctx.getSource(), "soundsync.cmd.video", Component.translatable(VideoMode.BOTH.langKey()));
+					return 1;
+				})).then(ClientCommands.literal("toggle").executes(ctx -> {
+					c.toggleVideoMode();
+					reply(ctx.getSource(), "soundsync.cmd.video",
+							Component.translatable(c.config().get().video.modeEnum().langKey()));
+					return 1;
+				})).then(ClientCommands.literal("edit").executes(ctx -> {
+					Minecraft mc = ctx.getSource().getClient();
+					mc.execute(() -> mc.gui.setScreen(new VideoEditorScreen(c, videoOverlay, mc.gui.screen())));
+					return 1;
+				})).then(ClientCommands.literal("quality")
+						.then(ClientCommands.argument("value", StringArgumentType.word()).executes(ctx -> {
+							String raw = StringArgumentType.getString(ctx, "value");
+							VideoQuality q = VideoQuality.fromId(raw);
+							c.config().get().video.quality = q.id();
+							c.config().save();
+							c.reloadVideoNow();
+							reply(ctx.getSource(), "soundsync.cmd.video_quality", Component.translatable(q.langKey()));
+							return 1;
+						}))).then(ClientCommands.literal("fps")
+								.then(ClientCommands.argument("value", StringArgumentType.word()).executes(ctx -> {
+									String raw = StringArgumentType.getString(ctx, "value");
+									VideoFps f = VideoFps.fromId(raw);
+									c.config().get().video.fps = f.id();
+									c.config().save();
+									c.reloadVideoNow();
+									reply(ctx.getSource(), "soundsync.cmd.video_fps",
+											Component.translatable(f.langKey()));
+									return 1;
+								})))
+						.then(ClientCommands.literal("cap")
+								.then(ClientCommands.argument("value", StringArgumentType.word()).executes(ctx -> {
+									String raw = StringArgumentType.getString(ctx, "value");
+									RenderCap cap = RenderCap.fromId(raw);
+									c.config().get().video.renderCap = cap.id();
+									c.config().save();
+									c.reloadVideoNow();
+									reply(ctx.getSource(), "soundsync.cmd.video_cap",
+											Component.translatable(cap.langKey()));
+									return 1;
+								})))
+						.then(ClientCommands.literal("fit")
+								.then(ClientCommands.argument("value", StringArgumentType.word()).executes(ctx -> {
+									VideoFit fit = VideoFit.fromId(StringArgumentType.getString(ctx, "value"));
+									c.config().get().video.fit = fit.id();
+									c.config().save();
+									reply(ctx.getSource(), "soundsync.cmd.video_fit",
+											Component.translatable(fit.langKey()));
+									return 1;
+								})))
+						.then(ClientCommands.literal("opacity").then(
+								ClientCommands.argument("value", IntegerArgumentType.integer(20, 100)).executes(ctx -> {
+									int pct = IntegerArgumentType.getInteger(ctx, "value");
+									c.config().get().video.opacity = pct / 100.0;
+									c.config().save();
+									reply(ctx.getSource(), "soundsync.cmd.video_opacity", pct);
+									return 1;
+								}))))
+				.then(ClientCommands.literal("status").executes(ctx -> {
 					reply(ctx.getSource(), "soundsync.cmd.status", c.status().name(), c.tracksPlayed(),
 							Component.translatable(c.binaries().statusKey()));
 					return 1;

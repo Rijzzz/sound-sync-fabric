@@ -65,7 +65,6 @@ public final class LoopbackRelay implements Closeable {
 		if (server != null) {
 			return;
 		}
-		// bind to localhost only
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		port = server.getAddress().getPort();
 		server.createContext("/", this::handle);
@@ -74,18 +73,24 @@ public final class LoopbackRelay implements Closeable {
 	}
 
 	public synchronized String register(JsonObject info, String fallbackUrl) throws IOException {
+		return register(info, fallbackUrl, "bestaudio/best");
+	}
+
+	public synchronized String register(JsonObject info, String fallbackUrl, String defaultFormat) throws IOException {
 		start();
 		byte[] idBytes = new byte[12];
 		random.nextBytes(idBytes);
 		String id = HexFormat.of().formatHex(idBytes);
 
 		Path infoFile = null;
-		String format = null;
+		String format = defaultFormat == null || defaultFormat.isBlank() ? "bestaudio/best" : defaultFormat;
 		if (info != null) {
 			JsonObject trimmed = trimInfo(info);
 			infoFile = dir.resolve(id + ".json");
 			Files.writeString(infoFile, trimmed.toString(), StandardCharsets.UTF_8);
-			format = trimmed.has("format_id") ? trimmed.get("format_id").getAsString() : "bestaudio/best";
+			if (trimmed.has("format_id")) {
+				format = trimmed.get("format_id").getAsString();
+			}
 		}
 
 		RelayEntry entry = new RelayEntry(infoFile, format, fallbackUrl);

@@ -5,7 +5,7 @@ import com.rijz.soundsync.core.Formatters;
 import com.rijz.soundsync.core.LyricLine;
 import com.rijz.soundsync.core.Lyrics;
 import com.rijz.soundsync.gui.Draw;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 public final class LyricsTab {
-	private final MusicController controller;
+	private final MusicPlayer player;
 	private final Font font;
 	private final EditBox input;
 	private volatile Lyrics customResult;
@@ -23,8 +23,8 @@ public final class LyricsTab {
 	private int scrollOffset;
 	private int lastActiveLine = -2;
 
-	public LyricsTab(MusicController controller, Font font, int x, int y, int w) {
-		this.controller = controller;
+	public LyricsTab(MusicPlayer player, Font font, int x, int y, int w) {
+		this.player = player;
 		this.font = font;
 		this.input = new EditBox(font, x, y + 4, Math.max(120, w - 66), 18,
 				Component.translatable("soundsync.label.lyrics_hint"));
@@ -48,7 +48,7 @@ public final class LyricsTab {
 
 		int bodyY = y + 30;
 		int bodyH = h - 32;
-		Lyrics lr = customResult != null ? customResult : controller.currentLyrics();
+		Lyrics lr = customResult != null ? customResult : player.currentLyrics();
 		if (loading) {
 			g.text(font, Draw.tr("soundsync.label.loading"), x, bodyY + 6, theme.textMuted(), false);
 			return;
@@ -62,7 +62,7 @@ public final class LyricsTab {
 		int visible = Math.max(1, bodyH / lineH);
 		if (lr.hasSynced()) {
 			List<LyricLine> lines = lr.syncedLines();
-			int active = customResult == null ? lr.activeIndex((long) (controller.audio().positionSec() * 1000.0)) : -1;
+			int active = customResult == null ? lr.activeIndex((long) (player.audio().positionSec() * 1000.0)) : -1;
 			if (active >= 0 && active != lastActiveLine) {
 				scrollOffset = Math.clamp(active - visible / 3, 0, Math.max(0, lines.size() - visible));
 				lastActiveLine = active;
@@ -100,7 +100,7 @@ public final class LyricsTab {
 			runLookup();
 			return true;
 		}
-		Lyrics lr = customResult != null ? customResult : controller.currentLyrics();
+		Lyrics lr = customResult != null ? customResult : player.currentLyrics();
 		if (lr != null && lr.hasSynced() && customResult == null) {
 			int bodyY = y + 30;
 			int bodyH = h - 32;
@@ -109,7 +109,7 @@ public final class LyricsTab {
 			for (int i = 0; i < visible && scrollOffset + i < lr.syncedLines().size(); i++) {
 				int ly = bodyY + i * lineH;
 				if (Draw.inRect(mx, my, x, ly, w, lineH)) {
-					controller.seek(lr.syncedLines().get(scrollOffset + i).timeMs() / 1000.0);
+					player.seek(lr.syncedLines().get(scrollOffset + i).timeMs() / 1000.0);
 					return true;
 				}
 			}
@@ -127,7 +127,7 @@ public final class LyricsTab {
 		scrollOffset = 0;
 		Thread.ofVirtual().name("sound-sync-lyrics-search").start(() -> {
 			try {
-				customResult = controller.lyricsClient().findByQuery(q, "", 0L);
+				customResult = player.lyricsClient().findByQuery(q, "", 0L);
 			} finally {
 				loading = false;
 			}

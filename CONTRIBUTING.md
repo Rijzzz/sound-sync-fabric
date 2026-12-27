@@ -16,7 +16,7 @@
 
 ## Before opening a pull request
 
-* Keep the mod client only. Do not send custom packets or chat commands to servers.
+* Keep the mod client only. Do not send mod packets or chat commands to servers.
 * Put all user facing text in [en_us.json](src/main/resources/assets/soundsync/lang/en_us.json).
 * Keep imports at the top of Java files.
 * Run the checks locally before pushing:

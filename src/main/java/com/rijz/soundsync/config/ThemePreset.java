@@ -17,11 +17,6 @@ public enum ThemePreset {
 		return "soundsync.theme." + id;
 	}
 
-	public ThemePreset next() {
-		ThemePreset[] all = values();
-		return all[(ordinal() + 1) % all.length];
-	}
-
 	public static ThemePreset fromId(String id) {
 		if (id == null) {
 			return GRAPHITE;

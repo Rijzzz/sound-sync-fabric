@@ -3,7 +3,7 @@
 	"id": "soundsync",
 	"version": "${mod_version}",
 	"name": "Sound Sync",
-	"description": "Client side music player for Minecraft with YouTube, SoundCloud, radio streams, synced lyrics, and local playlists.",
+	"description": "Client side music and video player for Minecraft with YouTube, SoundCloud, radio streams, synced lyrics, and local playlists.",
 	"authors": [
 		"Rijz"
 	],

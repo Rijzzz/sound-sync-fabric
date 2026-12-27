@@ -10,7 +10,7 @@ import com.rijz.soundsync.core.PlaybackStatus;
 import com.rijz.soundsync.core.Track;
 import com.rijz.soundsync.enrich.AlbumArt;
 import com.rijz.soundsync.gui.Draw;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -20,11 +20,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import java.util.List;
 
 public final class HudOverlay {
-	private final MusicController controller;
+	private final MusicPlayer player;
 	private final float[] barBuf = new float[SpectrumAnalyzer.BAR_COUNT];
 
-	public HudOverlay(MusicController controller) {
-		this.controller = controller;
+	public HudOverlay(MusicPlayer player) {
+		this.player = player;
 	}
 
 	public void render(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
@@ -32,14 +32,14 @@ public final class HudOverlay {
 		if (mc == null || mc.font == null || mc.gui == null) {
 			return;
 		}
-		Settings cfg = controller.configManager().get();
+		Settings cfg = player.config().get();
 		HudLayout layout = cfg.hud;
 		if (!layout.enabled) {
 			return;
 		}
-		Track track = controller.queue().current();
-		PlaybackStatus st = controller.status();
-		String toast = controller.activeToast();
+		Track track = player.queue().current();
+		PlaybackStatus st = player.status();
+		String toast = player.activeToast();
 		boolean active = track != null
 				&& (st == PlaybackStatus.PLAYING || st == PlaybackStatus.PAUSED || st == PlaybackStatus.LOADING);
 		if (layout.showOnlyWhenPlaying && !active && toast == null) {
@@ -75,12 +75,10 @@ public final class HudOverlay {
 		int x = layout.resolveX(screenW, scaledW);
 		int y = layout.resolveY(screenH, scaledH);
 
-		AlbumArt.ArtEntry art = track != null && layout.showArt
-				? controller.artManager().get(track.thumbnailUrl())
-				: null;
+		AlbumArt.ArtEntry art = track != null && layout.showArt ? player.albumArt().get(track.thumbnailUrl()) : null;
 		int extracted = art != null ? art.accentColor() : 0;
 		ThemeTokens theme = ThemeTokens.of(cfg.themePreset(), cfg.dynamicAccent, extracted);
-		controller.audio().analyzer().snapshot(barBuf);
+		player.audio().analyzer().snapshot(barBuf);
 
 		g.pose().pushMatrix();
 		g.pose().translate(x, y);
@@ -125,15 +123,15 @@ public final class HudOverlay {
 
 		String time = track.live()
 				? Draw.tr("soundsync.label.live")
-				: Formatters.formatDuration((long) controller.audio().positionSec());
+				: Formatters.formatDuration((long) player.audio().positionSec());
 		g.text(font, time, w - 8 - Draw.inkWidth(font, time), 6, theme.textMuted(), false);
 
 		String sub = track.displayArtist().isEmpty() ? track.source().id() : track.displayArtist();
 		g.text(font, Draw.trimToWidth(font, sub, avail), tx, 18, theme.textSecondary(), false);
 
 		if (layout.showProgress) {
-			Draw.drawSeekBar(g, tx, 30, avail, 6, controller.audio().positionSec(), track.durationSec(),
-					controller.currentSegments(), theme, false);
+			Draw.drawSeekBar(g, tx, 30, avail, 6, player.audio().positionSec(), track.durationSec(),
+					player.currentSegments(), theme, false);
 		}
 	}
 
@@ -153,7 +151,7 @@ public final class HudOverlay {
 			Draw.drawSpectrum(g, barBuf, tx, 32, avail, 14, theme.accent(), theme.raised());
 		}
 		if (layout.showProgress) {
-			double pos = controller.audio().positionSec();
+			double pos = player.audio().positionSec();
 			String left = Formatters.formatDuration((long) pos);
 			String right = track.live()
 					? Draw.tr("soundsync.label.live")
@@ -162,11 +160,10 @@ public final class HudOverlay {
 			g.text(font, right, w - 8 - Draw.inkWidth(font, right), 52, theme.textMuted(), false);
 			int barX = 8 + font.width(left) + 6;
 			int barW = Math.max(20, w - barX - font.width(right) - 14);
-			Draw.drawSeekBar(g, barX, 53, barW, 8, pos, track.durationSec(), controller.currentSegments(), theme,
-					false);
+			Draw.drawSeekBar(g, barX, 53, barW, 8, pos, track.durationSec(), player.currentSegments(), theme, false);
 		}
 		if (layout.showNextTrack) {
-			List<Track> up = controller.queue().upcoming();
+			List<Track> up = player.queue().upcoming();
 			if (!up.isEmpty()) {
 				int ny = layout.showProgress ? 64 : 52;
 				g.text(font,
@@ -187,10 +184,10 @@ public final class HudOverlay {
 		g.text(font, Draw.marqueeText(font, track.title(), avail, allowMarquee), tx, 8, theme.textPrimary(), false);
 		String time = track.live()
 				? Draw.tr("soundsync.label.live")
-				: Formatters.formatDuration((long) controller.audio().positionSec()) + " / "
+				: Formatters.formatDuration((long) player.audio().positionSec()) + " / "
 						+ Formatters.formatDuration(track.durationSec());
 		g.text(font, time, tx, 20, theme.textMuted(), false);
-		Draw.drawSeekBar(g, tx, 32, avail, 6, controller.audio().positionSec(), track.durationSec(), List.of(), theme,
+		Draw.drawSeekBar(g, tx, 32, avail, 6, player.audio().positionSec(), track.durationSec(), List.of(), theme,
 				false);
 	}
 
@@ -203,11 +200,11 @@ public final class HudOverlay {
 
 	private void drawLyricsStrip(GuiGraphicsExtractor g, Font font, int w, int h, Track track, ThemeTokens theme,
 			int bg, int bd, boolean preview) {
-		Lyrics lyrics = controller.currentLyrics();
+		Lyrics lyrics = player.currentLyrics();
 		String lineNow = track.title();
 		String lineNext = track.displayArtist();
 		if (lyrics != null && lyrics.hasSynced()) {
-			int idx = lyrics.activeIndex((long) (controller.audio().positionSec() * 1000.0));
+			int idx = lyrics.activeIndex((long) (player.audio().positionSec() * 1000.0));
 			if (idx >= 0) {
 				lineNow = lyrics.syncedLines().get(idx).text();
 				lineNext = idx + 1 < lyrics.syncedLines().size() ? lyrics.syncedLines().get(idx + 1).text() : "";
@@ -225,7 +222,7 @@ public final class HudOverlay {
 			ThemeTokens theme) {
 		String time = track.live()
 				? Draw.tr("soundsync.label.live")
-				: Formatters.formatDuration((long) controller.audio().positionSec());
+				: Formatters.formatDuration((long) player.audio().positionSec());
 		String line = Draw.marqueeText(font, track.title(), w - font.width(time) - 16, allowMarquee);
 		int textY = Draw.centerTextY(0, 18);
 		g.text(font, line, 4, textY, theme.textPrimary(), true);

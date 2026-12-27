@@ -13,7 +13,8 @@ import com.rijz.soundsync.gui.tabs.QueueTab;
 import com.rijz.soundsync.gui.tabs.SearchTab;
 import com.rijz.soundsync.gui.tabs.SettingsTab;
 import com.rijz.soundsync.hud.HudOverlay;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.hud.VideoOverlay;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -27,8 +28,9 @@ public final class MusicScreen extends Screen {
 			"soundsync.tab.queue", "soundsync.tab.lyrics", "soundsync.tab.library", "soundsync.tab.fx",
 			"soundsync.tab.settings"};
 
-	private final MusicController controller;
+	private final MusicPlayer player;
 	private final HudOverlay hud;
+	private final VideoOverlay videoOverlay;
 	private int activeTab;
 
 	private int px;
@@ -44,16 +46,17 @@ public final class MusicScreen extends Screen {
 	private EffectsTab effectsTab;
 	private SettingsTab settingsTab;
 
-	public MusicScreen(MusicController controller, HudOverlay hud, int initialTab) {
+	public MusicScreen(MusicPlayer player, HudOverlay hud, VideoOverlay videoOverlay, int initialTab) {
 		super(Component.translatable("soundsync.name"));
-		this.controller = controller;
+		this.player = player;
 		this.hud = hud;
+		this.videoOverlay = videoOverlay;
 		this.activeTab = Math.clamp(initialTab, 0, TAB_KEYS.length - 1);
 	}
 
 	@Override
 	protected void init() {
-		Settings cfg = controller.configManager().get();
+		Settings cfg = player.config().get();
 		double gs = Math.clamp(cfg.guiScale, 0.6, 1.8);
 		pw = Math.clamp((int) Math.round(Math.min(width - 24, 520 * gs)), 320, Math.max(320, width - 16));
 		ph = Math.clamp((int) Math.round(Math.min(height - 24, 300 * gs)), 210, Math.max(210, height - 16));
@@ -65,13 +68,13 @@ public final class MusicScreen extends Screen {
 		int cw = pw - 24;
 		int ch = ph - 58;
 
-		nowPlayingTab = new NowPlayingTab(controller, font);
-		searchTab = new SearchTab(controller, font, cx, cy, cw);
-		queueTab = new QueueTab(controller, font);
-		lyricsTab = new LyricsTab(controller, font, cx, cy, cw);
-		libraryTab = new LibraryTab(controller, font, cx, cy, cw);
-		effectsTab = new EffectsTab(controller, font);
-		settingsTab = new SettingsTab(controller, hud, this, font, cx, cy, cw);
+		nowPlayingTab = new NowPlayingTab(player, videoOverlay, this, font);
+		searchTab = new SearchTab(player, font, cx, cy, cw);
+		queueTab = new QueueTab(player, font);
+		lyricsTab = new LyricsTab(player, font, cx, cy, cw);
+		libraryTab = new LibraryTab(player, font, cx, cy, cw);
+		effectsTab = new EffectsTab(player, font);
+		settingsTab = new SettingsTab(player, hud, videoOverlay, this, font, cx, cy, cw);
 
 		addWidgetBox(searchTab.inputBox());
 		addWidgetBox(lyricsTab.inputBox());
@@ -102,8 +105,15 @@ public final class MusicScreen extends Screen {
 		} else {
 			setFocused(null);
 		}
+		if (activeTab != 0) {
+			nowPlayingTab.closeDropdown();
+			player.setTheaterMode(false);
+		}
 		if (activeTab != 5) {
 			effectsTab.closeDropdown();
+		}
+		if (activeTab != 6) {
+			settingsTab.closeDropdown();
 		}
 	}
 
@@ -122,9 +132,9 @@ public final class MusicScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		g.fill(0, 0, width, height, 0x80000000);
-		Settings cfg = controller.configManager().get();
-		Track cur = controller.queue().current();
-		AlbumArt.ArtEntry art = cur != null ? controller.artManager().get(cur.thumbnailUrl()) : null;
+		Settings cfg = player.config().get();
+		Track cur = player.queue().current();
+		AlbumArt.ArtEntry art = cur != null ? player.albumArt().get(cur.thumbnailUrl()) : null;
 		ThemeTokens theme = ThemeTokens.of(cfg.themePreset(), cfg.dynamicAccent, art != null ? art.accentColor() : 0);
 
 		Draw.fillCard(g, px, py, pw, ph, theme.canvas(), theme.borderStrong());
@@ -166,7 +176,7 @@ public final class MusicScreen extends Screen {
 		int ch = ph - 58;
 
 		switch (activeTab) {
-			case 0 -> nowPlayingTab.render(g, cx, cy, cw, ch, mouseX, mouseY, theme, art);
+			case 0 -> nowPlayingTab.render(g, cx, cy, cw, ch, mouseX, mouseY, width, height, theme, art);
 			case 1 -> {
 				searchTab.render(g, cx, cy, cw, ch, mouseX, mouseY, delta, theme);
 				searchTab.inputBox().extractWidgetRenderState(g, mouseX, mouseY, delta);
@@ -185,9 +195,9 @@ public final class MusicScreen extends Screen {
 					libraryTab.secondaryBox().extractWidgetRenderState(g, mouseX, mouseY, delta);
 				}
 			}
-			case 5 -> effectsTab.render(g, cx, cy, cw, ch, mouseX, mouseY, theme);
+			case 5 -> effectsTab.render(g, cx, cy, cw, ch, mouseX, mouseY, width, height, theme);
 			case 6 -> {
-				settingsTab.render(g, cx, cy, cw, ch, mouseX, mouseY, delta, theme);
+				settingsTab.render(g, cx, cy, cw, ch, mouseX, mouseY, width, height, theme);
 				for (EditBox b : settingsTab.allBoxes()) {
 					if (b.isVisible()) {
 						b.extractWidgetRenderState(g, mouseX, mouseY, delta);
@@ -202,8 +212,8 @@ public final class MusicScreen extends Screen {
 		int footerTextY = Draw.centerTextY(fy + 1, 18);
 		g.fill(px + 1, fy, px + pw - 1, fy + 1, theme.border());
 		g.fill(px + 1, fy + 1, px + pw - 1, py + ph - 1, theme.surface());
-		String stats = Draw.tr("soundsync.label.queue_count", controller.queue().upcoming().size()) + "  |  " + Draw
-				.tr("soundsync.label.remaining", Formatters.formatDuration(controller.queue().upcomingDurationSec()));
+		String stats = Draw.tr("soundsync.label.queue_count", player.queue().upcoming().size()) + "  |  "
+				+ Draw.tr("soundsync.label.remaining", Formatters.formatDuration(player.queue().upcomingDurationSec()));
 		g.text(font, Draw.trimToWidth(font, stats, cw / 2 + 40), px + 10, footerTextY, theme.textMuted(), false);
 
 		String net = cfg.offlineMode
@@ -249,13 +259,13 @@ public final class MusicScreen extends Screen {
 		}
 
 		boolean handled = switch (activeTab) {
-			case 0 -> nowPlayingTab.mouseClicked(mx, my, cx, cy, cw, ch);
+			case 0 -> nowPlayingTab.mouseClicked(mx, my, cx, cy, cw, ch, width, height);
 			case 1 -> searchTab.mouseClicked(mx, my, cx, cy, cw, ch);
 			case 2 -> queueTab.mouseClicked(mx, my, cx, cy, cw, ch);
 			case 3 -> lyricsTab.mouseClicked(mx, my, cx, cy, cw, ch);
 			case 4 -> libraryTab.mouseClicked(mx, my, cx, cy, cw, ch);
-			case 5 -> effectsTab.mouseClicked(mx, my, cx, cy, cw, ch);
-			case 6 -> settingsTab.mouseClicked(mx, my, cx, cy, cw, ch);
+			case 5 -> effectsTab.mouseClicked(mx, my, cx, cy, cw, ch, width, height);
+			case 6 -> settingsTab.mouseClicked(mx, my, cx, cy, cw, ch, width, height);
 			default -> false;
 		};
 		if (handled) {
@@ -293,10 +303,12 @@ public final class MusicScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		return switch (activeTab) {
+			case 0 -> nowPlayingTab.scroll(scrollY);
 			case 1 -> searchTab.scroll(scrollY);
 			case 2 -> queueTab.scroll(scrollY);
 			case 3 -> lyricsTab.scroll(scrollY);
 			case 4 -> libraryTab.scroll(scrollY);
+			case 5 -> effectsTab.scroll(scrollY);
 			case 6 -> settingsTab.scroll(scrollY);
 			default -> super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
 		};
@@ -304,8 +316,16 @@ public final class MusicScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (activeTab == 5 && event.key() == 256 && effectsTab.closeDropdown()) {
-			return true;
+		if (event.key() == 256) {
+			if (activeTab == 0 && nowPlayingTab.closeDropdown()) {
+				return true;
+			}
+			if (activeTab == 5 && effectsTab.closeDropdown()) {
+				return true;
+			}
+			if (activeTab == 6 && settingsTab.closeDropdown()) {
+				return true;
+			}
 		}
 		boolean typing = getFocused() instanceof EditBox eb && eb.isFocused();
 		if (activeTab == 1 && (event.key() == 257 || event.key() == 335) && typing) {
@@ -317,15 +337,10 @@ public final class MusicScreen extends Screen {
 			return true;
 		}
 		if (!typing && event.key() == 32) {
-			controller.togglePause();
+			player.togglePause();
 			return true;
 		}
 		return super.keyPressed(event);
-	}
-
-	public void switchTab(int idx) {
-		activeTab = Math.clamp(idx, 0, TAB_KEYS.length - 1);
-		updateBoxVisibility(px + 12, py + 34, pw - 24, ph - 58);
 	}
 
 	@Override

@@ -24,13 +24,13 @@ public final class AlbumArt {
 	private static final int MAX_TEXTURES = 48;
 	private static final long MAX_IMAGE_BYTES = 4L * 1024L * 1024L;
 
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 	private final ProxyHttpClient http;
 	private final Map<String, ArtEntry> cache = new LinkedHashMap<>();
 	private final Set<String> inflight = ConcurrentHashMap.newKeySet();
 
-	public AlbumArt(ConfigStore configManager, ProxyHttpClient http) {
-		this.configManager = configManager;
+	public AlbumArt(ConfigStore config, ProxyHttpClient http) {
+		this.config = config;
 		this.http = http;
 	}
 
@@ -45,7 +45,7 @@ public final class AlbumArt {
 		if (cached != null) {
 			return cached;
 		}
-		if (!configManager.get().enableRemoteArt || configManager.get().offlineMode) {
+		if (!config.get().enableRemoteArt || config.get().offlineMode) {
 			return null;
 		}
 		if (inflight.add(url)) {
@@ -126,7 +126,7 @@ public final class AlbumArt {
 		return out;
 	}
 
-	// trims top/bottom black bars from YouTube 4:3 hqdefault thumbnails
+	// crop black bars on YouTube 4:3 hqdefault thumbnails
 	private static BufferedImage trimLetterbox(BufferedImage src) {
 		int w = src.getWidth();
 		int h = src.getHeight();

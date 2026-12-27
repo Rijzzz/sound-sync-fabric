@@ -26,12 +26,12 @@ public final class SponsorBlockClient {
 	private static final String API = "https://sponsor.ajay.app/api/skipSegments";
 	private static final List<String> CATEGORIES = List.of("sponsor", "music_offtopic", "selfpromo", "intro", "outro");
 
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 	private final ProxyHttpClient http;
 	private final TtlCache<String, List<SponsorSegment>> cache = new TtlCache<>(6 * 3600_000L, 400);
 
-	public SponsorBlockClient(ConfigStore configManager, ProxyHttpClient http) {
-		this.configManager = configManager;
+	public SponsorBlockClient(ConfigStore config, ProxyHttpClient http) {
+		this.config = config;
 		this.http = http;
 	}
 
@@ -39,7 +39,7 @@ public final class SponsorBlockClient {
 		if (track == null || track.source() != TrackSource.YOUTUBE || !YouTubeUrlParser.isVideoId(track.id())) {
 			return List.of();
 		}
-		if (!configManager.get().enableSponsorBlock || configManager.get().offlineMode) {
+		if (!config.get().enableSponsorBlock || config.get().offlineMode) {
 			return List.of();
 		}
 		String key = track.id();

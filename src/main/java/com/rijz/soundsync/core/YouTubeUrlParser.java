@@ -55,7 +55,7 @@ public final class YouTubeUrlParser {
 		}
 		boolean hasVideo = videoId != null && VIDEO_ID.matcher(videoId).matches();
 		boolean isMix = list != null && list.startsWith("RD");
-		// skip endless auto mixes when a single video is given
+		// skip auto mix lists on single video links
 		if (list != null && LIST_ID.matcher(list).matches() && !(isMix && hasVideo)) {
 			return new Parsed(Type.PLAYLIST, list);
 		}

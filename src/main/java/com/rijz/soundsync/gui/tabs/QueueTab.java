@@ -4,7 +4,7 @@ import com.rijz.soundsync.config.ThemeTokens;
 import com.rijz.soundsync.core.Formatters;
 import com.rijz.soundsync.core.Track;
 import com.rijz.soundsync.gui.Draw;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -13,21 +13,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class QueueTab {
-	private final MusicController controller;
+	private final MusicPlayer player;
 	private final Font font;
 	private int scrollOffset;
 
-	public QueueTab(MusicController controller, Font font) {
-		this.controller = controller;
+	public QueueTab(MusicPlayer player, Font font) {
+		this.player = player;
 		this.font = font;
 	}
 
 	public void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mx, int my, ThemeTokens theme) {
-		List<Track> upcoming = controller.queue().upcoming();
+		List<Track> upcoming = player.queue().upcoming();
 		Draw.drawButton(g, font, x, y + 2, 60, 18, Draw.tr("soundsync.action.shuffle"), false, false,
 				Draw.inRect(mx, my, x, y + 2, 60, 18), upcoming.size() < 2, theme);
 		Draw.drawButton(g, font, x + 64, y + 2, 96, 18, Draw.tr("soundsync.action.save_playlist"), false, false,
-				Draw.inRect(mx, my, x + 64, y + 2, 96, 18), controller.queue().current() == null, theme);
+				Draw.inRect(mx, my, x + 64, y + 2, 96, 18), player.queue().current() == null, theme);
 		Draw.drawButton(g, font, x + w - 54, y + 2, 54, 18, Draw.tr("soundsync.action.clear"), false, false,
 				Draw.inRect(mx, my, x + w - 54, y + 2, 54, 18), upcoming.isEmpty(), theme);
 
@@ -73,21 +73,21 @@ public final class QueueTab {
 	}
 
 	public boolean mouseClicked(double mx, double my, int x, int y, int w, int h) {
-		List<Track> upcoming = controller.queue().upcoming();
+		List<Track> upcoming = player.queue().upcoming();
 		if (Draw.inRect(mx, my, x, y + 2, 60, 18) && upcoming.size() >= 2) {
-			controller.queue().shuffle();
+			player.queue().shuffle();
 			return true;
 		}
-		if (Draw.inRect(mx, my, x + 64, y + 2, 96, 18) && controller.queue().current() != null) {
+		if (Draw.inRect(mx, my, x + 64, y + 2, 96, 18) && player.queue().current() != null) {
 			List<Track> all = new ArrayList<>();
-			all.add(controller.queue().current());
+			all.add(player.queue().current());
 			all.addAll(upcoming);
-			controller.library().createPlaylist(controller.queue().current().title(), all);
-			controller.showToast(Draw.tr("soundsync.toast.saved"), 2500L);
+			player.library().createPlaylist(player.queue().current().title(), all);
+			player.showToast(Draw.tr("soundsync.toast.saved"), 2500L);
 			return true;
 		}
 		if (Draw.inRect(mx, my, x + w - 54, y + 2, 54, 18) && !upcoming.isEmpty()) {
-			controller.queue().clearUpcoming();
+			player.queue().clearUpcoming();
 			return true;
 		}
 
@@ -107,19 +107,19 @@ public final class QueueTab {
 			int dx = ux + 26;
 			int rmx = dx + 26;
 			if (Draw.inRect(mx, my, bx, ry + 2, playW, 16)) {
-				controller.jumpTo(idx);
+				player.jumpTo(idx);
 				return true;
 			}
 			if (Draw.inRect(mx, my, ux, ry + 2, 22, 16) && idx > 0) {
-				controller.queue().move(idx, idx - 1);
+				player.queue().move(idx, idx - 1);
 				return true;
 			}
 			if (Draw.inRect(mx, my, dx, ry + 2, 22, 16) && idx < upcoming.size() - 1) {
-				controller.queue().move(idx, idx + 1);
+				player.queue().move(idx, idx + 1);
 				return true;
 			}
 			if (Draw.inRect(mx, my, rmx, ry + 2, remW, 16)) {
-				controller.queue().removeAt(idx);
+				player.queue().removeAt(idx);
 				return true;
 			}
 		}

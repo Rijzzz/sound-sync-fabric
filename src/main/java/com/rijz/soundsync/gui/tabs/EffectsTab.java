@@ -7,11 +7,13 @@ import com.rijz.soundsync.core.EqSettings;
 import com.rijz.soundsync.core.FilterSpec;
 import com.rijz.soundsync.core.Formatters;
 import com.rijz.soundsync.gui.Draw;
-import com.rijz.soundsync.playback.MusicController;
+import com.rijz.soundsync.gui.Dropdown;
+import com.rijz.soundsync.playback.MusicPlayer;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -20,34 +22,28 @@ public final class EffectsTab {
 	private static final int TOP_H = 18;
 	private static final int EQ_HEAD_H = 20;
 	private static final int OPT_H = 18;
-	private static final int DROP_COLS = 3;
-	private static final int DROP_ROW_H = 20;
+	private static final int MENU_FILTERS = 1;
+	private static final int MENU_PRESET = 2;
+	private static final int MENU_DEVICE = 3;
 
-	private final MusicController controller;
+	private final MusicPlayer player;
 	private final Font font;
+	private final Dropdown dropdown = new Dropdown();
+	private int openMenu;
 	private int dragBand = -1;
-	private boolean dropdownOpen;
-	private List<String> devices = List.of();
 
-	public EffectsTab(MusicController controller, Font font) {
-		this.controller = controller;
+	public EffectsTab(MusicPlayer player, Font font) {
+		this.player = player;
 		this.font = font;
 	}
 
 	public boolean closeDropdown() {
-		if (!dropdownOpen) {
-			return false;
-		}
-		dropdownOpen = false;
-		return true;
+		openMenu = 0;
+		return dropdown.close();
 	}
 
-	public boolean isDropdownOpen() {
-		return dropdownOpen;
-	}
-
-	public void setDropdownOpen(boolean open) {
-		this.dropdownOpen = open;
+	public boolean scroll(double delta) {
+		return dropdown.scroll(delta);
 	}
 
 	private int clearBtnW() {
@@ -67,38 +63,20 @@ public final class EffectsTab {
 		return new int[]{rowY, boxY, boxH, dbY, barTop, barH, freqY, gridX, slotW};
 	}
 
-	private int[] dropdownBounds(int x, int y, int w) {
-		FilterSpec[] all = FilterSpec.values();
-		int rows = (all.length + DROP_COLS - 1) / DROP_COLS;
-		int dropY = y + TOP_H + 2;
-		int dropH = rows * DROP_ROW_H + 5;
-		return new int[]{x, dropY, w, dropH, rows};
-	}
-
-	public void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mx, int my, ThemeTokens theme) {
-		Settings cfg = controller.configManager().get();
+	public void render(GuiGraphicsExtractor g, int x, int y, int w, int h, int mx, int my, int screenW, int screenH,
+			ThemeTokens theme) {
+		Settings cfg = player.config().get();
 		int clearW = clearBtnW();
 		int triggerW = Math.max(80, w - clearW - 6);
 		boolean hasFilters = !cfg.activeFilters.isEmpty();
-		boolean hovTrigger = Draw.inRect(mx, my, x, y, triggerW, TOP_H);
+		boolean filtersOpen = dropdown.isOpen() && openMenu == MENU_FILTERS;
 
-		int tBg = (hovTrigger || dropdownOpen) ? theme.hover() : theme.raised();
-		int tBd = (hasFilters || dropdownOpen) ? theme.accent() : theme.border();
-		Draw.fillCard(g, x, y, triggerW, TOP_H, tBg, tBd);
-
-		String summary = filterSummary(cfg.activeFilters);
 		String prefix = Draw.tr("soundsync.label.filters") + ": ";
-		int textY = Draw.centerTextY(y, TOP_H);
-		g.text(font, prefix, x + 7, textY, theme.textMuted(), false);
-		int valX = x + 7 + font.width(prefix);
-		int valMaxW = Math.max(16, triggerW - (valX - x) - 20);
-		g.text(font, Draw.trimToWidth(font, summary, valMaxW), valX, textY,
-				hasFilters ? theme.accent() : theme.textPrimary(), false);
-		Draw.drawChevron(g, x + triggerW - 10, y + TOP_H / 2, dropdownOpen,
-				(hasFilters || dropdownOpen) ? theme.accent() : theme.textMuted());
-
+		String summary = prefix + filterSummary(cfg.activeFilters);
+		Dropdown.drawTrigger(g, font, x, y, triggerW, TOP_H, summary, hasFilters || filtersOpen, filtersOpen,
+				!dropdown.isOpen() && Draw.inRect(mx, my, x, y, triggerW, TOP_H), theme);
 		Draw.drawButton(g, font, x + w - clearW, y, clearW, TOP_H, Draw.tr("soundsync.action.clear"), false, false,
-				!dropdownOpen && Draw.inRect(mx, my, x + w - clearW, y, clearW, TOP_H), !hasFilters, theme);
+				!dropdown.isOpen() && Draw.inRect(mx, my, x + w - clearW, y, clearW, TOP_H), !hasFilters, theme);
 
 		int[] m = layout(x, y, w, h);
 		int rowY = m[0];
@@ -111,33 +89,19 @@ public final class EffectsTab {
 		int gridX = m[7];
 		int slotW = m[8];
 
-		if (dropdownOpen) {
-			renderDropdown(g, x, y, w, mx, my, cfg, theme);
-		} else {
-			// equalizer container card with presets right-aligned inside the header bar
+		if (!filtersOpen) {
 			Draw.fillCard(g, x, boxY, w, boxH, theme.surface(), theme.border());
 			g.fill(x + 1, boxY + EQ_HEAD_H, x + w - 1, boxY + EQ_HEAD_H + 1, theme.border());
 			g.text(font, Draw.tr("soundsync.label.eq"), x + 7, Draw.centerTextY(boxY + 1, EQ_HEAD_H - 1),
 					theme.textPrimary(), false);
 
-			int presetsTotalW = 0;
-			for (int i = 0; i < PRESETS.length; i++) {
-				presetsTotalW += presetWidth(PRESETS[i]) + (i > 0 ? 3 : 0);
-			}
-			int minPresetsX = x + 7 + font.width(Draw.tr("soundsync.label.eq")) + 8;
-			int px = Math.max(minPresetsX, x + w - 6 - presetsTotalW);
-			for (String p : PRESETS) {
-				int pw = presetWidth(p);
-				if (px + pw > x + w - 4) {
-					break;
-				}
-				boolean active = matchesPreset(cfg.eqGains, p);
-				Draw.drawButton(g, font, px, boxY + 3, pw, EQ_HEAD_H - 6, p, false, active,
-						Draw.inRect(mx, my, px, boxY + 3, pw, EQ_HEAD_H - 6), false, theme);
-				px += pw + 3;
-			}
+			String presetLbl = Draw.tr("soundsync.label.preset") + ": " + activePresetLabel(cfg.eqGains);
+			int presetW = Math.clamp(Draw.inkWidth(font, presetLbl) + 24, 84, 148);
+			int presetX = x + w - presetW - 4;
+			boolean presetOpen = dropdown.isOpen() && openMenu == MENU_PRESET;
+			Dropdown.drawTrigger(g, font, presetX, boxY + 3, presetW, EQ_HEAD_H - 6, presetLbl, presetOpen, presetOpen,
+					!dropdown.isOpen() && Draw.inRect(mx, my, presetX, boxY + 3, presetW, EQ_HEAD_H - 6), theme);
 
-			// horizontal 0 dB center guide spanning all 10 bands
 			int midY = barTop + barH / 2;
 			g.fill(gridX + 6, midY, gridX + slotW * EqSettings.BAND_COUNT - 6, midY + 1, theme.border());
 
@@ -162,102 +126,52 @@ public final class EffectsTab {
 		int cw = Math.max(54, (w - 16) / 5);
 		Draw.drawButton(g, font, x, rowY, cw, OPT_H,
 				Draw.tr("soundsync.label.speed") + " " + String.format(Locale.ROOT, "%.1fx", cfg.speed), false,
-				Math.abs(cfg.speed - 1.0) >= 0.05, !dropdownOpen && Draw.inRect(mx, my, x, rowY, cw, OPT_H), false,
+				Math.abs(cfg.speed - 1.0) >= 0.05, !dropdown.isOpen() && Draw.inRect(mx, my, x, rowY, cw, OPT_H), false,
 				theme);
 		Draw.drawButton(g, font, x + cw + 4, rowY, cw, OPT_H,
 				Draw.tr("soundsync.label.pitch") + " " + String.format(Locale.ROOT, "%.1fx", cfg.pitch), false,
-				Math.abs(cfg.pitch - 1.0) >= 0.05, !dropdownOpen && Draw.inRect(mx, my, x + cw + 4, rowY, cw, OPT_H),
-				false, theme);
+				Math.abs(cfg.pitch - 1.0) >= 0.05,
+				!dropdown.isOpen() && Draw.inRect(mx, my, x + cw + 4, rowY, cw, OPT_H), false, theme);
 		Draw.drawButton(g, font, x + (cw + 4) * 2, rowY, cw, OPT_H,
 				Draw.tr("soundsync.label.crossfade_short") + " " + cfg.crossfadeSeconds + "s", false,
-				cfg.crossfadeSeconds > 0, !dropdownOpen && Draw.inRect(mx, my, x + (cw + 4) * 2, rowY, cw, OPT_H),
+				cfg.crossfadeSeconds > 0, !dropdown.isOpen() && Draw.inRect(mx, my, x + (cw + 4) * 2, rowY, cw, OPT_H),
 				false, theme);
 		Draw.drawButton(g, font, x + (cw + 4) * 3, rowY, cw, OPT_H, Draw.tr("soundsync.label.loudnorm_short"), false,
-				cfg.loudnessNorm, !dropdownOpen && Draw.inRect(mx, my, x + (cw + 4) * 3, rowY, cw, OPT_H), false,
+				cfg.loudnessNorm, !dropdown.isOpen() && Draw.inRect(mx, my, x + (cw + 4) * 3, rowY, cw, OPT_H), false,
 				theme);
+
 		String devLbl = cfg.audioDevice.isEmpty() ? Draw.tr("soundsync.label.default_device_short") : cfg.audioDevice;
+		int devX = x + (cw + 4) * 4;
 		int devW = Math.max(54, w - (cw + 4) * 4);
-		Draw.drawButton(g, font, x + (cw + 4) * 4, rowY, devW, OPT_H, devLbl, false, !cfg.audioDevice.isEmpty(),
-				!dropdownOpen && Draw.inRect(mx, my, x + (cw + 4) * 4, rowY, devW, OPT_H), false, theme);
-	}
+		boolean devOpen = dropdown.isOpen() && openMenu == MENU_DEVICE;
+		Dropdown.drawTrigger(g, font, devX, rowY, devW, OPT_H, devLbl, !cfg.audioDevice.isEmpty() || devOpen, devOpen,
+				!dropdown.isOpen() && Draw.inRect(mx, my, devX, rowY, devW, OPT_H), theme);
 
-	private void renderDropdown(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, Settings cfg,
-			ThemeTokens theme) {
-		g.nextStratum();
-		int[] d = dropdownBounds(x, y, w);
-		int dx = d[0];
-		int dy = d[1];
-		int dw = d[2];
-		int dh = d[3];
-		Draw.fillCard(g, dx, dy, dw, dh, theme.surface(), theme.borderStrong());
-
-		FilterSpec[] all = FilterSpec.values();
-		int gap = 4;
-		int cellW = (dw - 8 - gap * (DROP_COLS - 1)) / DROP_COLS;
-		int cellH = DROP_ROW_H - 3;
-		for (int i = 0; i < all.length; i++) {
-			FilterSpec spec = all[i];
-			int col = i % DROP_COLS;
-			int row = i / DROP_COLS;
-			int cx = dx + 4 + col * (cellW + gap);
-			int cy = dy + 4 + row * DROP_ROW_H;
-			boolean active = cfg.activeFilters.contains(spec.id());
-			boolean hov = Draw.inRect(mx, my, cx, cy, cellW, cellH);
-
-			int bg = active ? theme.raised() : (hov ? theme.hover() : theme.canvas());
-			int bd = active ? theme.accent() : (hov ? theme.borderStrong() : theme.border());
-			int fg = active ? theme.accent() : (hov ? theme.textPrimary() : theme.textSecondary());
-			Draw.fillCard(g, cx, cy, cellW, cellH, bg, bd);
-
-			if (active) {
-				int dotY = cy + (cellH - 3) / 2;
-				g.fill(cx + 6, dotY, cx + 9, dotY + 3, theme.accent());
-			}
-			String lbl = Draw.tr(spec.langKey());
-			int textX = active ? cx + 13 : cx + 6;
-			g.text(font, Draw.trimToWidth(font, lbl, cellW - (textX - cx) - 4), textX, Draw.centerTextY(cy, cellH), fg,
-					false);
+		if (dropdown.isOpen()) {
+			dropdown.render(g, font, mx, my, theme);
 		}
 	}
 
-	public boolean mouseClicked(double mx, double my, int x, int y, int w, int h) {
-		Settings cfg = controller.configManager().get();
+	public boolean mouseClicked(double mx, double my, int x, int y, int w, int h, int screenW, int screenH) {
+		if (dropdown.isOpen()) {
+			boolean handled = dropdown.mouseClicked(mx, my);
+			if (!dropdown.isOpen()) {
+				openMenu = 0;
+			}
+			if (handled) {
+				return true;
+			}
+		}
+
+		Settings cfg = player.config().get();
 		int clearW = clearBtnW();
 		int triggerW = Math.max(80, w - clearW - 6);
-
 		if (Draw.inRect(mx, my, x, y, triggerW, TOP_H)) {
-			dropdownOpen = !dropdownOpen;
+			openFilters(x, y, w, screenW, screenH);
 			return true;
 		}
 		if (Draw.inRect(mx, my, x + w - clearW, y, clearW, TOP_H)) {
-			controller.clearFilters();
-			return true;
-		}
-
-		if (dropdownOpen) {
-			int[] d = dropdownBounds(x, y, w);
-			int dx = d[0];
-			int dy = d[1];
-			int dw = d[2];
-			int dh = d[3];
-			if (Draw.inRect(mx, my, dx, dy, dw, dh)) {
-				FilterSpec[] all = FilterSpec.values();
-				int gap = 4;
-				int cellW = (dw - 8 - gap * (DROP_COLS - 1)) / DROP_COLS;
-				int cellH = DROP_ROW_H - 3;
-				for (int i = 0; i < all.length; i++) {
-					int col = i % DROP_COLS;
-					int row = i / DROP_COLS;
-					int cx = dx + 4 + col * (cellW + gap);
-					int cy = dy + 4 + row * DROP_ROW_H;
-					if (Draw.inRect(mx, my, cx, cy, cellW, cellH)) {
-						controller.toggleFilter(all[i].id());
-						return true;
-					}
-				}
-				return true;
-			}
-			dropdownOpen = false;
+			player.clearFilters();
 			return true;
 		}
 
@@ -269,22 +183,21 @@ public final class EffectsTab {
 		int gridX = m[7];
 		int slotW = m[8];
 
-		int presetsTotalW = 0;
-		for (int i = 0; i < PRESETS.length; i++) {
-			presetsTotalW += presetWidth(PRESETS[i]) + (i > 0 ? 3 : 0);
-		}
-		int minPresetsX = x + 7 + font.width(Draw.tr("soundsync.label.eq")) + 8;
-		int px = Math.max(minPresetsX, x + w - 6 - presetsTotalW);
-		for (String p : PRESETS) {
-			int pw = presetWidth(p);
-			if (px + pw > x + w - 4) {
-				break;
+		String presetLbl = Draw.tr("soundsync.label.preset") + ": " + activePresetLabel(cfg.eqGains);
+		int presetW = Math.clamp(Draw.inkWidth(font, presetLbl) + 24, 84, 148);
+		int presetX = x + w - presetW - 4;
+		if (Draw.inRect(mx, my, presetX, boxY + 3, presetW, EQ_HEAD_H - 6)) {
+			openMenu = MENU_PRESET;
+			List<Dropdown.Item> items = new ArrayList<>();
+			for (String p : PRESETS) {
+				items.add(new Dropdown.Item(p, p, "", matchesPreset(cfg.eqGains, p), false));
 			}
-			if (Draw.inRect(mx, my, px, boxY + 3, pw, EQ_HEAD_H - 6)) {
-				controller.applyEq(EqSettings.preset(p));
-				return true;
-			}
-			px += pw + 3;
+			dropdown.openList(presetX, boxY + 3, Math.max(presetW, 108), EQ_HEAD_H - 6, screenW, screenH, 1, 7, false,
+					items, id -> {
+						player.applyEq(EqSettings.preset(id));
+						openMenu = 0;
+					});
+			return true;
 		}
 
 		for (int i = 0; i < EqSettings.BAND_COUNT; i++) {
@@ -298,36 +211,71 @@ public final class EffectsTab {
 		int cw = Math.max(54, (w - 16) / 5);
 		if (Draw.inRect(mx, my, x, rowY, cw, OPT_H)) {
 			cfg.speed = cfg.speed >= 1.95 ? 0.5 : Math.round((cfg.speed + 0.1) * 10.0) / 10.0;
-			controller.configManager().save();
-			controller.applyAudioFxNow();
+			player.config().save();
+			player.applyAudioFxNow();
 			return true;
 		}
 		if (Draw.inRect(mx, my, x + cw + 4, rowY, cw, OPT_H)) {
 			cfg.pitch = cfg.pitch >= 1.95 ? 0.5 : Math.round((cfg.pitch + 0.1) * 10.0) / 10.0;
-			controller.configManager().save();
-			controller.applyAudioFxNow();
+			player.config().save();
+			player.applyAudioFxNow();
 			return true;
 		}
 		if (Draw.inRect(mx, my, x + (cw + 4) * 2, rowY, cw, OPT_H)) {
 			cfg.crossfadeSeconds = (cfg.crossfadeSeconds + 2) % 12;
-			controller.configManager().save();
+			player.config().save();
 			return true;
 		}
 		if (Draw.inRect(mx, my, x + (cw + 4) * 3, rowY, cw, OPT_H)) {
 			cfg.loudnessNorm = !cfg.loudnessNorm;
-			controller.configManager().save();
-			controller.applyAudioFxNow();
+			player.config().save();
+			player.applyAudioFxNow();
 			return true;
 		}
-		if (Draw.inRect(mx, my, x + (cw + 4) * 4, rowY, Math.max(54, w - (cw + 4) * 4), OPT_H)) {
-			cycleAudioDevice();
+		int devX = x + (cw + 4) * 4;
+		int devW = Math.max(54, w - (cw + 4) * 4);
+		if (Draw.inRect(mx, my, devX, rowY, devW, OPT_H)) {
+			List<String> devices = PcmPlayer.listOutputDevices();
+			openMenu = MENU_DEVICE;
+			List<Dropdown.Item> items = new ArrayList<>();
+			items.add(new Dropdown.Item("", Draw.tr("soundsync.label.default_device"), "", cfg.audioDevice.isEmpty(),
+					false));
+			for (String d : devices) {
+				items.add(new Dropdown.Item(d, d, "", d.equals(cfg.audioDevice), false));
+			}
+			int dropW = Math.min(260, Math.max(devW, 180));
+			dropdown.openList(devX + devW - dropW, rowY, dropW, OPT_H, screenW, screenH, 1, 7, false, items, id -> {
+				cfg.audioDevice = id;
+				player.config().save();
+				player.applyAudioFxNow();
+				openMenu = 0;
+			});
 			return true;
 		}
 		return false;
 	}
 
+	private void openFilters(int x, int y, int panelW, int screenW, int screenH) {
+		openMenu = MENU_FILTERS;
+		List<Dropdown.Item> items = buildFilterItems();
+		dropdown.openList(x, y, panelW, TOP_H, screenW, screenH, 3, 6, true, items, id -> {
+			player.toggleFilter(id);
+			dropdown.updateItems(buildFilterItems(), screenW, screenH);
+		});
+	}
+
+	private List<Dropdown.Item> buildFilterItems() {
+		List<String> active = player.config().get().activeFilters;
+		FilterSpec[] all = FilterSpec.values();
+		List<Dropdown.Item> items = new ArrayList<>(all.length);
+		for (FilterSpec spec : all) {
+			items.add(new Dropdown.Item(spec.id(), Draw.tr(spec.langKey()), "", active.contains(spec.id()), false));
+		}
+		return items;
+	}
+
 	public boolean mouseDragged(double mx, double my, int x, int y, int w, int h) {
-		if (dragBand < 0 || dropdownOpen) {
+		if (dragBand < 0 || dropdown.isOpen()) {
 			return false;
 		}
 		int[] m = layout(x, y, w, h);
@@ -338,8 +286,8 @@ public final class EffectsTab {
 	public void mouseReleased() {
 		if (dragBand >= 0) {
 			dragBand = -1;
-			controller.configManager().save();
-			controller.applyAudioFxNow();
+			player.config().save();
+			player.applyAudioFxNow();
 		}
 	}
 
@@ -354,8 +302,13 @@ public final class EffectsTab {
 		return Draw.tr("soundsync.label.filters_active", active.size());
 	}
 
-	private int presetWidth(String id) {
-		return Draw.inkWidth(font, id) + 8;
+	private String activePresetLabel(double[] gains) {
+		for (String p : PRESETS) {
+			if (matchesPreset(gains, p)) {
+				return p;
+			}
+		}
+		return Draw.tr("soundsync.label.custom");
 	}
 
 	private static boolean matchesPreset(double[] gains, String presetId) {
@@ -381,25 +334,6 @@ public final class EffectsTab {
 	private void updateBand(int idx, double my, int barTop, int barH) {
 		double ratio = Math.clamp((my - barTop) / Math.max(1, barH), 0.0, 1.0);
 		double db = EqSettings.MAX_DB - ratio * 24.0;
-		controller.configManager().get().eqGains[idx] = Math.round(db * 2.0) / 2.0;
-	}
-
-	private void cycleAudioDevice() {
-		if (devices.isEmpty()) {
-			devices = PcmPlayer.listOutputDevices();
-		}
-		Settings cfg = controller.configManager().get();
-		if (devices.isEmpty()) {
-			cfg.audioDevice = "";
-			return;
-		}
-		int idx = cfg.audioDevice.isEmpty() ? -1 : devices.indexOf(cfg.audioDevice);
-		if (idx + 1 >= devices.size()) {
-			cfg.audioDevice = "";
-		} else {
-			cfg.audioDevice = devices.get(idx + 1);
-		}
-		controller.configManager().save();
-		controller.applyAudioFxNow();
+		player.config().get().eqGains[idx] = Math.round(db * 2.0) / 2.0;
 	}
 }

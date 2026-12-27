@@ -9,6 +9,6 @@ import com.terraformersmc.modmenu.api.ModMenuApi;
 public final class ModMenuEntry implements ModMenuApi {
 	@Override
 	public ConfigScreenFactory<?> getModConfigScreenFactory() {
-		return parent -> new MusicScreen(ClientMain.controller(), ClientMain.hudRenderer(), 6);
+		return parent -> new MusicScreen(ClientMain.player(), ClientMain.hudRenderer(), ClientMain.videoOverlay(), 6);
 	}
 }

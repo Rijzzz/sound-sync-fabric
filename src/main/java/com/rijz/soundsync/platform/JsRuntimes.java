@@ -80,7 +80,7 @@ public final class JsRuntimes {
 			boolean done = p.waitFor(timeoutSec, TimeUnit.SECONDS);
 			if (!done) {
 				p.destroyForcibly();
-				// wait briefly so Windows releases handles on the binary before cleanup
+				// let Windows drop the file lock before delete
 				p.waitFor(3, TimeUnit.SECONDS);
 				LOGGER.warn("Timed out probing {} after {}s", bin, timeoutSec);
 				return null;

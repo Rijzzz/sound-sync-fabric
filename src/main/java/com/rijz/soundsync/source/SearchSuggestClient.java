@@ -17,17 +17,17 @@ import java.util.List;
 import java.util.Map;
 
 public final class SearchSuggestClient {
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 	private final ProxyHttpClient http;
 	private final TtlCache<String, List<String>> cache = new TtlCache<>(10 * 60_000L, 500);
 
-	public SearchSuggestClient(ConfigStore configManager, ProxyHttpClient http) {
-		this.configManager = configManager;
+	public SearchSuggestClient(ConfigStore config, ProxyHttpClient http) {
+		this.config = config;
 		this.http = http;
 	}
 
 	public List<String> suggest(String query) {
-		if (!configManager.get().enableAutocomplete || configManager.get().offlineMode) {
+		if (!config.get().enableAutocomplete || config.get().offlineMode) {
 			return List.of();
 		}
 		if (query == null) {

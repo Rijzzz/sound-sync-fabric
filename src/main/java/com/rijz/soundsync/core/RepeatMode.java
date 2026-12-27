@@ -13,14 +13,6 @@ public enum RepeatMode {
 		return id;
 	}
 
-	public RepeatMode next() {
-		return switch (this) {
-			case OFF -> TRACK;
-			case TRACK -> QUEUE;
-			case QUEUE -> OFF;
-		};
-	}
-
 	public static RepeatMode fromId(String id) {
 		if (id == null) {
 			return OFF;

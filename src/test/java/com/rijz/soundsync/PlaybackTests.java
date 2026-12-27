@@ -61,8 +61,6 @@ class PlaybackTests {
 		assertEquals("Song 1", q.advance(false).title());
 		assertEquals(2, q.clearUpcoming());
 
-		// playlist playback pattern puts first track active and remaining next with no
-		// duplicate
 		List<Track> playlist = List.of(track(4), track(5), track(6));
 		q.playNow(playlist.get(0));
 		q.enqueue(playlist.subList(1, playlist.size()), true, 10);
@@ -124,7 +122,6 @@ class PlaybackTests {
 		assertTrue(timer.consumeEndOfTrack());
 		assertFalse(timer.isActive());
 
-		// verify primary text contrast exceeds WCAG AA on every theme surface
 		assertTrue(
 				ThemeTokens.contrastRatio(ThemeTokens.GRAPHITE.textPrimary(), ThemeTokens.GRAPHITE.surface()) >= 4.5);
 		assertTrue(
@@ -165,12 +162,7 @@ class PlaybackTests {
 		assertEquals(2.0, cfg.hud.scale);
 		assertEquals(0.2, cfg.hud.opacity);
 		assertEquals(HudAnchor.TOP_RIGHT, cfg.hud.anchorEnum());
-
-		HudAnchor cur = HudAnchor.TOP_LEFT;
-		for (int i = 0; i < HudAnchor.values().length; i++) {
-			cur = cur.next();
-		}
-		assertEquals(HudAnchor.TOP_LEFT, cur);
+		assertEquals(HudAnchor.TOP_LEFT, HudAnchor.fromId("unknown"));
 
 		HudLayout layout = new HudLayout();
 		layout.anchor = HudAnchor.BOTTOM_RIGHT.id();

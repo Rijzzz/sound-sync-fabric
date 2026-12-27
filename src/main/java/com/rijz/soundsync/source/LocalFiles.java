@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 public final class LocalFiles {
 	private static final Set<String> AUDIO_EXTS = Set.of(".mp3", ".flac", ".ogg", ".opus", ".wav", ".m4a", ".aac",
 			".webm");
+	private static final Set<String> VIDEO_EXTS = Set.of(".mp4", ".mkv", ".mov", ".avi", ".webm");
 
 	private LocalFiles() {
 	}
@@ -41,9 +42,21 @@ public final class LocalFiles {
 	}
 
 	public static boolean isAudioFile(Path p) {
+		String ext = extensionOf(p);
+		return AUDIO_EXTS.contains(ext) || VIDEO_EXTS.contains(ext);
+	}
+
+	public static boolean isVideoFile(Path p) {
+		return VIDEO_EXTS.contains(extensionOf(p));
+	}
+
+	private static String extensionOf(Path p) {
+		if (p == null || p.getFileName() == null) {
+			return "";
+		}
 		String name = p.getFileName().toString().toLowerCase(Locale.ROOT);
 		int dot = name.lastIndexOf('.');
-		return dot >= 0 && AUDIO_EXTS.contains(name.substring(dot));
+		return dot >= 0 ? name.substring(dot) : "";
 	}
 
 	private static Track toTrack(Path file) {

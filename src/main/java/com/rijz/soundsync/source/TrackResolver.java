@@ -8,6 +8,7 @@ import com.rijz.soundsync.core.UrlSafety;
 import com.rijz.soundsync.core.YouTubeUrlParser;
 import com.rijz.soundsync.platform.ProxyHttpClient;
 import com.rijz.soundsync.platform.YtDlpRunner;
+import com.rijz.soundsync.video.VideoFormat;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -44,17 +45,18 @@ public final class TrackResolver {
 	private static final Pattern NEXT_DATA_JSON = Pattern.compile("<script id=\"__NEXT_DATA__\"[^>]*>(.*?)</script>",
 			Pattern.DOTALL);
 
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 	private final YtDlpRunner ytDlp;
 	private final ProxyHttpClient http;
 	private final TtlCache<String, JsonObject> infoCache = new TtlCache<>(3600_000L, 400);
+	private final TtlCache<String, JsonObject> videoInfoCache = new TtlCache<>(3600_000L, 120);
 	private final TtlCache<String, List<Track>> searchCache = new TtlCache<>(20 * 60_000L, 300);
 
 	private int ytStreamFailures;
 	private long skipYouTubeUntil;
 
-	public TrackResolver(ConfigStore configManager, YtDlpRunner ytDlp, ProxyHttpClient http) {
-		this.configManager = configManager;
+	public TrackResolver(ConfigStore config, YtDlpRunner ytDlp, ProxyHttpClient http) {
+		this.config = config;
 		this.ytDlp = ytDlp;
 		this.http = http;
 	}
@@ -121,13 +123,13 @@ public final class TrackResolver {
 		if (preferred == TrackSource.SOUNDCLOUD) {
 			out = searchSoundCloud(query, capped, highPriority);
 		} else {
-			if (configManager.get().youtubeFallback && System.currentTimeMillis() < skipYouTubeUntil) {
+			if (config.get().youtubeFallback && System.currentTimeMillis() < skipYouTubeUntil) {
 				out = searchSoundCloud(query, capped, highPriority);
 			} else {
 				try {
 					out = searchYouTube(query, capped, highPriority);
 				} catch (IOException ex) {
-					if (!configManager.get().youtubeFallback) {
+					if (!config.get().youtubeFallback) {
 						throw ex;
 					}
 					LOGGER.warn("YouTube search failed, trying SoundCloud fallback: {}", ex.getMessage());
@@ -168,7 +170,7 @@ public final class TrackResolver {
 			return cached;
 		}
 
-		if (track.source() == TrackSource.YOUTUBE && configManager.get().youtubeFallback
+		if (track.source() == TrackSource.YOUTUBE && config.get().youtubeFallback
 				&& System.currentTimeMillis() < skipYouTubeUntil) {
 			return fallbackStreamInfo(track, highPriority);
 		}
@@ -184,7 +186,7 @@ public final class TrackResolver {
 			}
 			return info;
 		} catch (IOException ex) {
-			if (track.source() == TrackSource.YOUTUBE && configManager.get().youtubeFallback) {
+			if (track.source() == TrackSource.YOUTUBE && config.get().youtubeFallback) {
 				if (System.currentTimeMillis() >= skipYouTubeUntil && ++ytStreamFailures >= BLOCKED_AFTER_FAILURES) {
 					ytStreamFailures = 0;
 					skipYouTubeUntil = System.currentTimeMillis() + BLOCKED_PAUSE_MS;
@@ -197,7 +199,7 @@ public final class TrackResolver {
 	}
 
 	public void prefetch(Track track) {
-		if (track == null || track.isLocal() || track.live() || configManager.get().offlineMode) {
+		if (track == null || track.isLocal() || track.live() || config.get().offlineMode) {
 			return;
 		}
 		Thread.ofVirtual().name("sound-sync-prefetch").start(() -> {
@@ -257,7 +259,7 @@ public final class TrackResolver {
 	}
 
 	public JsonObject fallbackForYouTube(Track track, boolean highPriority) throws IOException {
-		if (track == null || track.source() != TrackSource.YOUTUBE || !configManager.get().youtubeFallback) {
+		if (track == null || track.source() != TrackSource.YOUTUBE || !config.get().youtubeFallback) {
 			throw new IOException("no_stream_url");
 		}
 		if (System.currentTimeMillis() >= skipYouTubeUntil && ++ytStreamFailures >= BLOCKED_AFTER_FAILURES) {
@@ -268,11 +270,33 @@ public final class TrackResolver {
 		return fallbackStreamInfo(track, highPriority);
 	}
 
-	public void clearCache() {
-		infoCache.clear();
-		searchCache.clear();
-		ytStreamFailures = 0;
-		skipYouTubeUntil = 0L;
+	public JsonObject videoFullInfo(Track track, boolean highPriority) throws IOException {
+		if (track == null || track.isLocal() || track.source() == TrackSource.SOUNDCLOUD
+				|| track.source() == TrackSource.RADIO || track.source() == TrackSource.DIRECT) {
+			return null;
+		}
+		if (track.source() == TrackSource.SPOTIFY) {
+			String q = (track.title() + " " + track.displayArtist()).trim();
+			List<Track> matches = search(q, 1, TrackSource.YOUTUBE, highPriority);
+			if (matches.isEmpty()) {
+				return null;
+			}
+			return videoFullInfo(matches.get(0), highPriority);
+		}
+		String key = track.uniqueKey();
+		JsonObject cached = videoInfoCache.get(key);
+		if (cached != null) {
+			return cached;
+		}
+		JsonObject info = ytDlp.runJson(track.url(), List.of("--no-playlist", "--no-check-formats"), highPriority);
+		if (info != null) {
+			List<VideoFormat> formats = VideoFormat.parseFormats(info);
+			if (!formats.isEmpty()) {
+				videoInfoCache.put(key, info, 3600_000L);
+				return info;
+			}
+		}
+		return null;
 	}
 
 	private JsonObject fallbackStreamInfo(Track ytTrack, boolean highPriority) throws IOException {
@@ -291,7 +315,7 @@ public final class TrackResolver {
 
 	private ResolveResult resolveYouTube(YouTubeUrlParser.Parsed parsed, boolean highPriority) throws IOException {
 		if (parsed.type() == YouTubeUrlParser.Type.PLAYLIST) {
-			int max = configManager.get().maxPlaylistSize;
+			int max = config.get().maxPlaylistSize;
 			JsonObject obj = ytDlp.runJson(YouTubeUrlParser.playlistUrl(parsed.id()),
 					List.of("--flat-playlist", "--playlist-end", String.valueOf(max)), highPriority);
 			List<Track> list = new ArrayList<>();
@@ -362,7 +386,7 @@ public final class TrackResolver {
 	}
 
 	private ResolveResult resolveGenericUrl(String url, boolean highPriority) throws IOException {
-		int max = configManager.get().maxPlaylistSize;
+		int max = config.get().maxPlaylistSize;
 		JsonObject res = ytDlp.runJson(url,
 				List.of("--flat-playlist", "--playlist-end", String.valueOf(max), "-f", "bestaudio/best"),
 				highPriority);
@@ -386,7 +410,7 @@ public final class TrackResolver {
 	}
 
 	private List<Track> resolveSpotify(String type, String id, String originalUrl) throws IOException {
-		// public embed scraping needs no API key
+		// no API key needed for public embeds
 		String embedUrl = "https://open.spotify.com/embed/" + type + "/" + id;
 		String html = http.getString(embedUrl, Map.of("Accept", "text/html"), 15, 4 * 1024 * 1024L);
 		Matcher m = NEXT_DATA_JSON.matcher(html);
@@ -405,7 +429,7 @@ public final class TrackResolver {
 			out.add(new Track(id, name, artist, "", originalUrl, TrackSource.SPOTIFY, dur, false, thumb, false, null,
 					null));
 		} else if (entity.has("trackList") && entity.get("trackList").isJsonArray()) {
-			int max = configManager.get().maxPlaylistSize;
+			int max = config.get().maxPlaylistSize;
 			String cover = extractSpotifyCover(entity);
 			for (JsonElement el : entity.getAsJsonArray("trackList")) {
 				if (out.size() >= max || !el.isJsonObject()) {

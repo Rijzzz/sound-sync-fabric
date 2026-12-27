@@ -1,8 +1,11 @@
 package com.rijz.soundsync.gui;
 
 import com.rijz.soundsync.config.ThemeTokens;
+import com.rijz.soundsync.config.VideoFit;
+import com.rijz.soundsync.config.VideoLayout;
 import com.rijz.soundsync.core.SponsorSegment;
 import com.rijz.soundsync.enrich.AlbumArt;
+import com.rijz.soundsync.video.VideoFrame;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -36,11 +39,31 @@ public final class Draw {
 			ThemeTokens theme) {
 		if (art != null && art.textureId() != null) {
 			g.blit(RenderPipelines.GUI_TEXTURED, art.textureId(), x, y, 0.0f, 0.0f, size, size, size, size);
-			// faint white inset border stops art from bleeding into dark bg
+			// thin border keeps dark art readable
 			drawOutline(g, x + 1, y + 1, size - 2, size - 2, theme.imageOutline());
 		} else {
 			fillCard(g, x, y, size, size, theme.raised(), theme.border());
 			drawWaveformGlyph(g, x + size / 2, y + size / 2, Math.max(8, size / 3), theme.textMuted());
+		}
+	}
+
+	public static void drawVideoFrame(GuiGraphicsExtractor g, VideoFrame frame, int x, int y, int w, int h,
+			VideoFit fit, double opacity, boolean border, ThemeTokens theme) {
+		if (w <= 0 || h <= 0) {
+			return;
+		}
+		int alpha = Math.clamp((int) Math.round(opacity * 255.0), 32, 255);
+		int bg = (alpha << 24);
+		g.fill(x, y, x + w, y + h, bg);
+		if (frame != null && frame.textureId() != null && frame.texW() > 0 && frame.texH() > 0) {
+			float[] r = VideoLayout.computeBlit(x, y, w, h, frame.texW(), frame.texH(), fit);
+			int tint = (alpha << 24) | 0x00FFFFFF;
+			g.blit(RenderPipelines.GUI_TEXTURED, frame.textureId(), Math.round(r[0]), Math.round(r[1]), r[4], r[5],
+					Math.round(r[2]), Math.round(r[3]), Math.max(1, Math.round(r[6])), Math.max(1, Math.round(r[7])),
+					frame.texW(), frame.texH(), tint);
+		}
+		if (border) {
+			drawOutline(g, x, y, w, h, ThemeTokens.withAlpha(theme.borderStrong(), (float) opacity));
 		}
 	}
 
@@ -180,7 +203,7 @@ public final class Draw {
 		if (!enabled) {
 			return trimToWidth(font, text, maxW);
 		}
-		// hold at the start so titles stay readable before scrolling
+		// pause before scrolling
 		String padded = text + "   \u2022   ";
 		int holdSteps = 14;
 		int total = padded.length() + holdSteps;

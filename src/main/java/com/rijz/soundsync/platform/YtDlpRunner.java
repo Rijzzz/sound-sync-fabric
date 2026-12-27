@@ -24,18 +24,18 @@ public final class YtDlpRunner {
 	private static final int MAX_CONCURRENT = 4;
 	private static final int TIMEOUT_SEC = 45;
 
-	private final ConfigStore configManager;
+	private final ConfigStore config;
 	private final Binaries binaries;
 	private final PrioritySemaphore limiter;
 
-	public YtDlpRunner(ConfigStore configManager, Binaries binaries) {
-		this.configManager = configManager;
+	public YtDlpRunner(ConfigStore config, Binaries binaries) {
+		this.config = config;
 		this.binaries = binaries;
 		this.limiter = new PrioritySemaphore(MAX_CONCURRENT);
 	}
 
 	public List<String> baseArgs() {
-		Settings cfg = configManager.get();
+		Settings cfg = config.get();
 		List<String> args = new ArrayList<>();
 		args.add("--ignore-config");
 		args.add("--no-warnings");
@@ -70,7 +70,7 @@ public final class YtDlpRunner {
 	}
 
 	public JsonObject runJson(String target, List<String> extraArgs, boolean highPriority) throws IOException {
-		Settings cfg = configManager.get();
+		Settings cfg = config.get();
 		if (cfg.offlineMode) {
 			throw new IOException("offline_mode");
 		}
