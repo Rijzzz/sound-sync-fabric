@@ -5,7 +5,7 @@
 
   <a href="https://github.com/Rijzzz/sound-sync-fabric/actions/workflows/build.yml"><img src="https://github.com/Rijzzz/sound-sync-fabric/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
   <a href="https://github.com/Rijzzz/sound-sync-fabric/releases/latest"><img src="https://img.shields.io/github/v/release/Rijzzz/sound-sync-fabric?label=Release" alt="Latest release"></a>
-  <a href="https://discord.gg/asPJ4qgs8q"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
+  <a href="https://discord.com/invite/asPJ4qgs8q"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </div>
 
@@ -23,38 +23,18 @@
 
 <br>
 
-Sound Sync plays music and optional video inside Minecraft from YouTube, Spotify links, SoundCloud, radio streams, direct audio URLs, and local files. It runs only on the client, works in singleplayer and multiplayer, and needs nothing installed on a server.
+Sound Sync plays music and optional video inside Minecraft from YouTube, Spotify links, SoundCloud, radio streams, direct audio URLs, and local files.
 
-## Why Sound Sync?
+## Overview
+
+### Why Sound Sync?
 
 * **Stay in the game**: Search, queue, seek, read synced lyrics, and switch tracks without alt tabbing to a browser.
-* **Works on any server**: Runs strictly on the client, so you can join singleplayer worlds, Realms, or multiplayer servers without installing anything on the server side.
-* **Separate audio output**: Plays through its own audio device, so `F3+T` resource pack reloads and server switches do not cut your music. You can send music to headphones and game audio to speakers.
+* **Uninterrupted audio**: Uses its own audio output, so `F3+T` resource pack reloads and server switches do not stop playback. Send music to headphones and game audio to speakers.
 * **Optional floating video**: Starts turned off until you want it. Place and resize a video box anywhere on your screen, or play inside the player window and pop it out when you close the menu.
-* **Private by default**: No login, no tracking, no analytics, plus an offline mode and a proxy with a strict kill switch.
+* **Works without server setup**: Runs only on the client in singleplayer, Realms, and multiplayer.
 
-## Install
-
-1. Install Fabric Loader (`0.19.3` or newer) for Minecraft `26.2` (requires Java `25`).
-2. Add Fabric API (`0.161.2+26.2` or newer) to your `mods` folder.
-3. Download `sound-sync-x.x.x.jar` from [GitHub Releases](https://github.com/Rijzzz/sound-sync-fabric/releases/latest) and place it in your `mods` folder.
-4. Optionally add Mod Menu (`18.0.2` or newer) to open Sound Sync from the Mods screen.
-5. Launch the game. First launch downloads `yt-dlp` (and `ffmpeg` on Windows) into `config/soundsync/bin/`.
-
-## Quick start
-
-Every keybind starts unbound so nothing conflicts with your controls.
-
-1. Open Options > Controls > Sound Sync and bind keys like Open player, Play or pause, or Toggle video.
-2. Press your Open player key or type `/soundsync` in chat.
-3. Search for a song or paste a link and press Play.
-
-```text
-/soundsync play lofi beats
-/soundsync video toggle
-```
-
-## Features
+### Features
 
 * **Now Playing**: Cover art or live video, spectrum bars tinted to the cover art, theater mode, seek bar, loop and sleep dropdowns, autoplay, favorites, volume up to `200%`, and SponsorBlock undo.
 * **Search**: Live suggestions, YouTube or SoundCloud toggle, direct links, and Play, Play next, or Queue actions.
@@ -67,9 +47,51 @@ Every keybind starts unbound so nothing conflicts with your controls.
 * **Settings**: Split across Interface (themes, scale, mute vanilla music, `/music` alias), HUD, Video, Privacy and network (offline mode, proxy with strict kill switch, toggles for remote lookups), and Tools (cookies, PO token, binary paths, status checks).
 
 <details>
-<summary><strong>Keybinds and screen controls</strong></summary>
+<summary><strong>More screenshots</strong></summary>
 
-<br>
+<p align="center">
+  <img src="assets/queue.png" alt="Sound Sync Queue tab showing three queued tracks with Play, move up, move down, Remove, Shuffle, Save as playlist, and Clear controls" width="408" height="230">
+  &nbsp;&nbsp;
+  <img src="assets/minibar.png" alt="Sound Sync quick mini bar with a search input, Play button, current track title, timestamp, and Previous, Pause, Skip, Stop, and Now Playing controls over blurred Minecraft gameplay" width="408" height="230">
+</p>
+
+<p align="center">
+  <img src="assets/settings.png" alt="Sound Sync Settings tabs side by side showing HUD options like style and scale on the left and Video options with the Quality dropdown open up to 8K 4320p on the right" width="828" height="258">
+</p>
+
+<p align="center">
+  <img src="assets/library.png" alt="Sound Sync Library Playlists tab with a new playlist field and Play, Add, Export M3U, and Delete buttons for Chill Builds and Redstone Mix" width="520" height="329">
+</p>
+
+</details>
+
+## Getting started
+
+### Install
+
+1. Install Fabric Loader (`0.19.3` or newer) for Minecraft `26.2` (requires Java `25`).
+2. Add Fabric API (`0.161.2+26.2` or newer) to your `mods` folder.
+3. Download `sound-sync-x.x.x.jar` from [GitHub Releases](https://github.com/Rijzzz/sound-sync-fabric/releases/latest) and place it in your `mods` folder.
+4. Optionally add Mod Menu (`18.0.2` or newer) to open Sound Sync from the Mods screen.
+5. Launch the game. Missing tools are downloaded from official GitHub releases into `config/soundsync/bin/` (see [Disclaimer](#disclaimer)).
+
+### Quick start
+
+Every keybind starts unbound so nothing conflicts with your controls.
+
+1. Open Options > Controls > Sound Sync and bind keys like Open player, Play or pause, or Toggle video.
+2. Press your Open player key or type `/soundsync` in chat.
+3. Search for a song or paste a link and press Play.
+
+```text
+/soundsync play lofi beats
+/soundsync video toggle
+```
+
+### Controls and commands
+
+<details>
+<summary><strong>Keybinds and screen controls</strong></summary>
 
 All 13 keybinds in Options > Controls > Sound Sync start unbound:
 
@@ -94,30 +116,7 @@ Inside Sound Sync screens: `Space` plays or pauses when no text field is focused
 </details>
 
 <details>
-<summary><strong>More screenshots</strong></summary>
-
-<br>
-
-<p align="center">
-  <img src="assets/queue.png" alt="Sound Sync Queue tab showing three queued tracks with Play, move up, move down, Remove, Shuffle, Save as playlist, and Clear controls" width="408" height="230">
-  &nbsp;&nbsp;
-  <img src="assets/minibar.png" alt="Sound Sync quick mini bar with a search input, Play button, current track title, timestamp, and Previous, Pause, Skip, Stop, and Now Playing controls over blurred Minecraft gameplay" width="408" height="230">
-</p>
-
-<p align="center">
-  <img src="assets/settings.png" alt="Sound Sync Settings tabs side by side showing HUD options like style and scale on the left and Video options with the Quality dropdown open up to 8K 4320p on the right" width="828" height="258">
-</p>
-
-<p align="center">
-  <img src="assets/library.png" alt="Sound Sync Library Playlists tab with a new playlist field and Play, Add, Export M3U, and Delete buttons for Chill Builds and Redstone Mix" width="520" height="329">
-</p>
-
-</details>
-
-<details>
 <summary><strong>All commands (client only)</strong></summary>
-
-<br>
 
 Commands run locally and are never sent to the server. Enable the `/music` alias in Settings > Interface and restart to use `/music` too.
 
@@ -159,82 +158,127 @@ Commands run locally and are never sent to the server. Enable the `/music` alias
 
 </details>
 
-## Frequently asked questions
+## Help and privacy
 
-### Does Sound Sync need to be installed on a Minecraft server?
+### Frequently asked questions
 
-No. Sound Sync is strictly client side and works in singleplayer, Realms, and any multiplayer server without server installation.
+<details>
+<summary><strong>Can Sound Sync get me banned on Hypixel or other servers?</strong></summary>
 
-### Can Sound Sync get me banned on Hypixel or other servers?
+Sound Sync does not send mod packets, songs, links, or chat commands to Minecraft servers. Even so, servers like Hypixel treat all third party mods as use at your own risk, so check each server's rules before joining.
 
-Sound Sync does not send mod packets, songs, links, or chat commands to Minecraft servers. Even so, servers like Hypixel treat all client mods as use at your own risk, so check each server's rules before joining.
+</details>
 
-### How does Sound Sync handle video quality if a video is not 8K?
+<details>
+<summary><strong>How do I stop automatic tool downloads or use my own builds?</strong></summary>
 
-`Auto (Max)` requests the highest available stream up to `8K` (`4320p`) and matches the source frame rate. If you pick a higher tier than the video offers, Sound Sync drops automatically to the highest resolution that exists for that video.
+Turn on Offline mode in Settings > Privacy and network, place `yt-dlp` and `ffmpeg` on your system `PATH`, or set their paths under Settings > Tools. Turn off `Auto update yt-dlp` under Settings > Tools to stop the 24 hour update check.
 
-### Can I play local music and videos offline?
+</details>
 
-Yes. Turn on Offline mode in Settings > Privacy and network or run `/soundsync offline`. You can load local folders and `.m3u` files containing `.mp3`, `.flac`, `.ogg`, `.wav`, `.m4a`, `.opus`, `.mp4`, `.mkv`, `.mov`, `.avi`, or `.webm`.
+<details>
+<summary><strong>What happens if a video is below 8K?</strong></summary>
 
-### Do resource pack reloads or server switches interrupt playback?
+`Auto (Max)` picks the highest resolution and frame rate available for that video. If you pick a tier higher than the video offers, Sound Sync drops automatically to the highest stream that exists.
 
-No. Sound Sync uses a separate audio output outside Minecraft's own sound settings, so `F3+T` reloads and switching worlds or servers do not stop the track.
+</details>
 
-### Where are my settings, playlists, and downloaded tools stored?
+<details>
+<summary><strong>Where are my settings, playlists, and tools stored?</strong></summary>
 
-All configuration files, favorites, playlists, history, and downloaded tools stay inside `config/soundsync/` in your Minecraft game folder.
+All config files, favorites, playlists, history, and downloaded tools stay inside `config/soundsync/` in your Minecraft game folder.
 
-## Privacy and safety
+</details>
 
-Sound Sync does not send packets, songs, links, or chat messages to any Minecraft server. It has no analytics, no tracking, and no login.
+### Troubleshooting
 
-Servers and other players cannot see your music or IP through Sound Sync. Sites you fetch media, lyrics, or cover art from see your normal IP on a direct connection, the same as opening them in a browser. To hide your IP from those sites, use a VPN or set a proxy with the strict kill switch in Settings > Privacy and network.
-
-Servers like Hypixel treat all third party mods as use at your own risk.
-
-## Troubleshooting
-
-### `ffmpeg is missing`
+<details>
+<summary><strong><code>ffmpeg is missing</code></strong></summary>
 
 On Windows, wait for the first launch download to finish or press Check tools in Settings > Tools. On macOS or Linux, install `ffmpeg` through Homebrew or `apt`, or set its path in Settings > Tools.
 
-### `yt-dlp is missing`
+</details>
+
+<details>
+<summary><strong><code>yt-dlp is missing</code></strong></summary>
 
 Run Check tools or Update yt-dlp in Settings > Tools. If your network blocks the automatic download, place `yt-dlp` in `config/soundsync/bin/` or set its path in Settings > Tools.
 
-### `YouTube blocked request; set cookies or proxy` or `Age restricted track; cookies required`
+</details>
 
-Export your browser cookies to a `cookies.txt` file, set the path in Settings > Tools, and press Save. You can also turn on SoundCloud fallback or configure a proxy in Settings > Privacy and network. Never share your `cookies.txt` file or proxy URL in GitHub issues.
+<details>
+<summary><strong><code>YouTube blocked request; set cookies or proxy</code> or <code>Age restricted track; cookies required</code></strong></summary>
 
-### `Video is falling behind; try a lower quality or render cap`
+Export your browser cookies to a `cookies.txt` file, set the path in Settings > Tools, and press Save. You can also turn on SoundCloud fallback or configure a proxy in Settings > Privacy and network. Never share your `cookies.txt` file or proxy URL in issues.
+
+</details>
+
+<details>
+<summary><strong><code>Video is falling behind; try a lower quality or render cap</code></strong></summary>
 
 Video starts turned off until you enable it in Settings > Video or Now Playing. Lower Quality, Frame rate, or Render cap in Settings > Video. Setting Render cap to `Match window` stops decoding pixels larger than your floating box.
 
-### `Audio output device unavailable` or no sound
+</details>
+
+<details>
+<summary><strong><code>Audio output device unavailable</code> or no sound</strong></summary>
 
 Check the volume slider in Now Playing, confirm `yt-dlp` and `ffmpeg` both show `Ready` in Settings > Tools, and pick a working output device in Effects.
 
-### Vanilla Minecraft music plays at the same time
+</details>
+
+<details>
+<summary><strong>Vanilla Minecraft music plays at the same time</strong></summary>
 
 Turn on Mute vanilla music under Settings > Interface. Your original Minecraft music volume returns when playback stops or when you close the game.
 
-### `Proxy is required or failed` or `Offline mode is on`
+</details>
+
+<details>
+<summary><strong><code>Proxy is required or failed</code> or <code>Offline mode is on</code></strong></summary>
 
 Check that your proxy URL uses `http` or `socks5h` and is reachable, or turn off Strict proxy kill switch and Offline mode in Settings > Privacy and network.
 
+</details>
+
+### Privacy and safety
+
+Sound Sync has no analytics, no tracking, and no account login. If you use `cookies.txt`, Sound Sync only reads the file path you enter manually and never reads your browser profiles.
+
+Other players and game servers cannot see your music or IP through Sound Sync. Sites you fetch media, lyrics, or cover art from see your normal IP on a direct connection, the same as opening them in a browser. To hide your IP from those sites, use a VPN or set an `http` or `socks5h` proxy with the strict kill switch in Settings > Privacy and network.
+
+## Support
+
+Need help or found an issue? Join our [Discord](https://discord.com/invite/asPJ4qgs8q) or submit an [Issue](https://github.com/Rijzzz/sound-sync-fabric/issues).
+
 ## Build and contribute
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [SECURITY.md](SECURITY.md) to report security bugs privately.
+
+<details>
+<summary><strong>Build from source</strong></summary>
 
 ```bash
 ./gradlew spotlessCheck checkstyleMain checkstyleTest test build
 ```
 
-On Windows PowerShell, use `.\gradlew.bat`. The built jar is saved to `build/libs/sound-sync-x.x.x.jar`. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [SECURITY.md](SECURITY.md) to report security bugs privately.
+On Windows PowerShell, use `.\gradlew.bat`. The built jar is saved to `build/libs/sound-sync-x.x.x.jar`.
+
+</details>
+
+## License
+
+Sound Sync is open source under the [MIT License](LICENSE).
 
 ## Disclaimer
 
-Sound Sync is a non commercial, open source, client side audio and video player. It does not host, store, mirror, reupload, or distribute any audio, video, or lyrics files, and it does not bundle `yt-dlp` or `ffmpeg` inside the mod jar. All media is fetched and played on your own computer from the links you choose or from your local files.
+Sound Sync is a non commercial, client side audio and video player. It does not host, store, mirror, reupload, or distribute any audio, video, or lyrics files, and it does not bundle `yt-dlp` or `ffmpeg` inside the mod jar. All media is fetched and played on your own computer from the links you choose or from your local files.
 
-This project is provided as is with no warranty of any kind, as stated in the [MIT License](LICENSE). Nothing here is legal advice. You are responsible for making sure your use follows the copyright laws that apply to you (including India's Copyright Act, 1957 and the Information Technology Act, 2000 where applicable) as well as the terms of service of any website or service you access, such as YouTube, Spotify, SoundCloud, LRCLIB, or SponsorBlock.
+When `Offline mode` is off and these tools are not already on your `PATH` or configured in Settings > Tools, Sound Sync automatically downloads unmodified official releases into `config/soundsync/bin/`:
+
+* [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases) (matching OS and architecture archive, checked for updates every 24 hours while `Auto update yt-dlp` is on)
+* [ffmpeg](https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip) (Windows only, extracts `ffmpeg.exe` only)
+
+This project is provided as is with no warranty of any kind. Nothing here is legal advice. You are responsible for making sure your use follows the copyright laws that apply to you (including India's Copyright Act, 1957 and the Information Technology Act, 2000 where applicable) as well as the terms of service of any website or service you access, such as YouTube, Spotify, SoundCloud, LRCLIB, or SponsorBlock.
 
 Sound Sync does not use private or hardcoded API keys for YouTube or Spotify, and is not affiliated with, endorsed by, or sponsored by Mojang, Microsoft, YouTube, Spotify, SoundCloud, LRCLIB, or SponsorBlock.
